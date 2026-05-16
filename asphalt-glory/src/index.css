@@ -1,0 +1,71 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    font-family: 'Inter', sans-serif;
+    background-color: #000000;
+    color: #ffffff;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+}
+
+@layer utilities {
+  .perspective-800 {
+    perspective: 800px;
+  }
+  .perspective-1200 {
+    perspective: 1200px;
+  }
+  .transform-style-3d {
+    transform-style: preserve-3d;
+  }
+  .backface-hidden {
+    backface-visibility: hidden;
+  }
+  .text-shadow-gold {
+    text-shadow: 0 0 40px rgba(255, 215, 0, 0.5);
+  }
+  .glow-gold {
+    box-shadow: 0 0 30px rgba(255, 215, 0, 0.3), 0 0 60px rgba(255, 215, 0, 0.1);
+  }
+}
+
+@keyframes shimmer {
+  0% { background-position: -200% center; }
+  100% { background-position: 200% center; }
+}
+
+.shimmer-gold {
+  background: linear-gradient(90deg, #FFD700 0%, #fff5a0 40%, #FFD700 60%, #b8960c 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: shimmer 4s linear infinite;
+}
+
+.gold-gradient-border {
+  border: 1px solid transparent;
+  background-clip: padding-box;
+  position: relative;
+}
+
+.gold-gradient-border::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  background: linear-gradient(135deg, rgba(255,215,0,0.5), transparent, rgba(255,215,0,0.2));
+  z-index: -1;
+}
+
+@keyframes card-glow-pulse {
+  0%, 100% { box-shadow: 0 8px 40px rgba(255, 215, 0, 0.15), 0 0 20px rgba(255, 215, 0, 0.08); }
+  50% { box-shadow: 0 8px 50px rgba(255, 215, 0, 0.25), 0 0 30px rgba(255, 215, 0, 0.12); }
+}
