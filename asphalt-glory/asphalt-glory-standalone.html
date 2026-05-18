@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ASPHALT GLORY — Luxe Streetwear</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: { gold: '#FFD700' },
+          fontFamily: { inter: ['Inter', 'sans-serif'] },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #000; font-family: 'Inter', sans-serif; -webkit-font-smoothing: antialiased; }
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: #000; }
+    ::-webkit-scrollbar-thumb { background: #FFD700; border-radius: 3px; }
+
+    @keyframes shimmer {
+      0%   { background-position: -200% center; }
+      100% { background-position:  200% center; }
+    }
+    .shimmer-gold {
+      background: linear-gradient(90deg,#FFD700 0%,#fff5a0 40%,#FFD700 60%,#b8960c 100%);
+      background-size: 200% auto;
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      animation: shimmer 4s linear infinite;
+    }
+    @keyframes product-rock {
+      0%,100% { transform: rotateY(-18deg) rotateX(6deg); }
+      50%      { transform: rotateY(18deg)  rotateX(-6deg); }
+    }
+    .anim-rock { animation: product-rock 4s ease-in-out infinite; transform-style: preserve-3d; }
+
+    @keyframes bounce-y {
+      0%,100% { transform: translateY(0); }
+      50%      { transform: translateY(-6px); }
+    }
+    .anim-bounce { animation: bounce-y 1.4s ease-in-out infinite; }
+
+    @keyframes fade-up {
+      from { opacity:0; transform: scale(.95) translateY(16px); }
+      to   { opacity:1; transform: scale(1)  translateY(0); }
+    }
+    .anim-fade-up { animation: fade-up .22s ease-out forwards; }
+
+    @keyframes gold-pulse {
+      0%,100% { box-shadow: 0 0 6px rgba(255,215,0,.6); }
+      50%      { box-shadow: 0 0 14px rgba(255,215,0,1); }
+    }
+    .anim-pulse { animation: gold-pulse 1.8s ease-in-out infinite; }
+
+    .card-3d { transition: transform .1s ease-out, box-shadow .3s ease, border-color .3s ease; will-change: transform; }
+    .btn-clip { clip-path: polygon(6px 0%,100% 0%,calc(100% - 6px) 100%,0% 100%); }
+    .btn-clip-sm { clip-path: polygon(4px 0%,100% 0%,calc(100% - 4px) 100%,0% 100%); }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useRef, useEffect, useCallback } = React;
+
+/* ─── ICONS SVG ─────────────────────────────────────── */
+const IconCart = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/>
+    <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
+  </svg>
+);
+const IconMenu = () => (
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+);
+const IconX = ({ size = 16 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+);
+const IconEye = () => (
+  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+);
+const IconPlus = ({ size = 14 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+);
+const IconMinus = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+);
+const IconChevron = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><polyline points="6 9 12 15 18 9"/></svg>
+);
+const IconBag = () => (
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+);
+const IconStar = () => (
+  <svg width="10" height="10" viewBox="0 0 24 24" fill="#FFD700" stroke="#FFD700" strokeWidth="1"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+);
+const IconInsta = () => (
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg>
+);
+const IconTwitter = () => (
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M23 3a10.9 10.9 0 0 1-3.14 1.53 4.48 4.48 0 0 0-7.86 3v1A10.66 10.66 0 0 1 3 4s-4 9 5 13a11.64 11.64 0 0 1-7 2c9 5 20 0 20-11.5a4.5 4.5 0 0 0-.08-.83A7.72 7.72 0 0 0 23 3z"/></svg>
+);
+const IconYT = () => (
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M22.54 6.42a2.78 2.78 0 0 0-1.95-1.96C18.88 4 12 4 12 4s-6.88 0-8.59.46a2.78 2.78 0 0 0-1.95 1.96A29 29 0 0 0 1 12a29 29 0 0 0 .46 5.58A2.78 2.78 0 0 0 3.41 19.6C5.12 20 12 20 12 20s6.88 0 8.59-.46a2.78 2.78 0 0 0 1.95-1.95A29 29 0 0 0 23 12a29 29 0 0 0-.46-5.58z"/><polygon points="9.75 15.02 15.5 12 9.75 8.98 9.75 15.02"/></svg>
+);
+
+/* ─── PRODUCT SVG ICONS ──────────────────────────────── */
+const TeeIcon = ({ color }) => (
+  <svg viewBox="0 0 100 120" style={{width:'100%',height:'100%'}}>
+    <path d="M20 25 L5 58 L26 63 L26 108 L74 108 L74 63 L95 58 L80 25 L65 36 Q50 46 35 36 Z" fill={color} stroke="rgba(255,215,0,0.35)" strokeWidth="1.5" strokeLinejoin="round"/>
+    <path d="M35 36 Q50 50 65 36" fill="none" stroke="rgba(255,215,0,0.5)" strokeWidth="1.5"/>
+    <text x="50" y="84" textAnchor="middle" fill="rgba(255,215,0,0.85)" fontSize="13" fontWeight="900" fontFamily="Inter,sans-serif" letterSpacing="1">AG</text>
+    <rect x="30" y="78" width="40" height="1.5" fill="#FFD700" opacity="0.6" rx="0.75"/>
+  </svg>
+);
+const HoodieIcon = ({ color }) => (
+  <svg viewBox="0 0 100 125" style={{width:'100%',height:'100%'}}>
+    <path d="M35 22 Q50 8 65 22 L80 28 L95 60 L75 65 L75 112 L25 112 L25 65 L5 60 L20 28 Z" fill={color} stroke="rgba(255,215,0,0.35)" strokeWidth="1.5" strokeLinejoin="round"/>
+    <path d="M35 22 Q50 36 65 22" fill={color} stroke="rgba(255,215,0,0.5)" strokeWidth="1.5"/>
+    <line x1="45" y1="38" x2="43" y2="56" stroke="rgba(255,215,0,0.7)" strokeWidth="1.5" strokeLinecap="round"/>
+    <line x1="55" y1="38" x2="57" y2="56" stroke="rgba(255,215,0,0.7)" strokeWidth="1.5" strokeLinecap="round"/>
+    <rect x="32" y="75" width="36" height="24" rx="2" fill="rgba(0,0,0,0.3)" stroke="rgba(255,215,0,0.25)" strokeWidth="1"/>
+    <text x="50" y="68" textAnchor="middle" fill="rgba(255,215,0,0.8)" fontSize="10" fontWeight="900" fontFamily="Inter,sans-serif">AG</text>
+  </svg>
+);
+const CargoIcon = ({ color }) => (
+  <svg viewBox="0 0 100 145" style={{width:'100%',height:'100%'}}>
+    <rect x="25" y="4" width="50" height="14" rx="2" fill={color} stroke="rgba(255,215,0,0.4)" strokeWidth="1.5"/>
+    <rect x="25" y="8" width="50" height="5" fill="#FFD700" opacity="0.65" rx="1"/>
+    <path d="M25 18 L25 132 L50 132 L50 18 Z" fill={color} stroke="rgba(255,215,0,0.25)" strokeWidth="1"/>
+    <path d="M50 18 L75 18 L75 132 L50 132 Z" fill={color} stroke="rgba(255,215,0,0.25)" strokeWidth="1"/>
+    <rect x="14" y="50" width="19" height="24" rx="2" fill="rgba(0,0,0,0.35)" stroke="rgba(255,215,0,0.45)" strokeWidth="1"/>
+    <rect x="67" y="50" width="19" height="24" rx="2" fill="rgba(0,0,0,0.35)" stroke="rgba(255,215,0,0.45)" strokeWidth="1"/>
+  </svg>
+);
+const BomberIcon = ({ color }) => (
+  <svg viewBox="0 0 100 120" style={{width:'100%',height:'100%'}}>
+    <path d="M22 26 L6 52 L22 57 L22 98 L78 98 L78 57 L94 52 L78 26 L64 32 L50 36 L36 32 Z" fill={color} stroke="rgba(255,215,0,0.35)" strokeWidth="1.5" strokeLinejoin="round"/>
+    <path d="M36 32 L50 24 L64 32 L62 42 L50 38 L38 42 Z" fill={color} stroke="rgba(255,215,0,0.5)" strokeWidth="1.2"/>
+    <line x1="50" y1="38" x2="50" y2="98" stroke="#FFD700" strokeWidth="1.5" opacity="0.75"/>
+    <rect x="11" y="87" width="11" height="11" rx="3" fill="rgba(0,0,0,0.4)" stroke="rgba(255,215,0,0.5)" strokeWidth="1"/>
+    <rect x="78" y="87" width="11" height="11" rx="3" fill="rgba(0,0,0,0.4)" stroke="rgba(255,215,0,0.5)" strokeWidth="1"/>
+    <rect x="22" y="93" width="56" height="5" rx="1" fill="rgba(0,0,0,0.3)" stroke="rgba(255,215,0,0.3)" strokeWidth="1"/>
+    <rect x="26" y="64" width="18" height="14" rx="2" fill="rgba(0,0,0,0.3)" stroke="rgba(255,215,0,0.4)" strokeWidth="1"/>
+    <text x="65" y="74" textAnchor="middle" fill="rgba(255,215,0,0.9)" fontSize="10" fontWeight="900" fontFamily="Inter,sans-serif">AG</text>
+  </svg>
+);
+const CapIcon = ({ color }) => (
+  <svg viewBox="0 0 120 90" style={{width:'100%',height:'100%'}}>
+    <path d="M20 62 Q60 78 100 62 L92 72 Q60 88 28 72 Z" fill={color} stroke="rgba(255,215,0,0.4)" strokeWidth="1.5"/>
+    <path d="M22 62 Q22 18 60 14 Q98 18 98 62 Z" fill={color} stroke="rgba(255,215,0,0.35)" strokeWidth="1.5"/>
+    <text x="50" y="52" textAnchor="middle" fill="rgba(255,215,0,0.9)" fontSize="20" fontWeight="900" fontFamily="Inter,sans-serif">A</text>
+    <rect x="40" y="47" width="20" height="2" fill="#FFD700" opacity="0.8" rx="1"/>
+    <rect x="56" y="62" width="22" height="6" rx="3" fill="rgba(0,0,0,0.4)" stroke="rgba(255,215,0,0.5)" strokeWidth="1"/>
+  </svg>
+);
+const OutfitIcon = ({ color }) => (
+  <svg viewBox="0 0 100 150" style={{width:'100%',height:'100%'}}>
+    <path d="M26 15 L14 36 L28 40 L28 66 L72 66 L72 40 L86 36 L74 15 L62 24 Q50 32 38 24 Z" fill={color} stroke="rgba(255,215,0,0.35)" strokeWidth="1.2"/>
+    <path d="M38 24 Q50 36 62 24" fill="none" stroke="rgba(255,215,0,0.5)" strokeWidth="1.2"/>
+    <text x="50" y="55" textAnchor="middle" fill="rgba(255,215,0,0.8)" fontSize="10" fontWeight="900" fontFamily="Inter,sans-serif">AG</text>
+    <rect x="28" y="69" width="44" height="10" rx="2" fill={color} stroke="rgba(255,215,0,0.4)" strokeWidth="1"/>
+    <rect x="28" y="72" width="44" height="4" fill="#FFD700" opacity="0.55" rx="1"/>
+    <path d="M28 79 L28 145 L50 145 L50 79 Z" fill={color} stroke="rgba(255,215,0,0.25)" strokeWidth="1"/>
+    <path d="M50 79 L72 79 L72 145 L50 145 Z" fill={color} stroke="rgba(255,215,0,0.25)" strokeWidth="1"/>
+  </svg>
+);
+const TracksuitIcon = ({ color }) => (
+  <svg viewBox="0 0 100 155" style={{width:'100%',height:'100%'}}>
+    <path d="M24 20 L8 48 L24 52 L24 82 L76 82 L76 52 L92 48 L76 20 L63 26 L50 30 L37 26 Z" fill={color} stroke="rgba(255,215,0,0.35)" strokeWidth="1.5" strokeLinejoin="round"/>
+    <line x1="50" y1="30" x2="50" y2="82" stroke="#FFD700" strokeWidth="1.5" opacity="0.7"/>
+    <line x1="24" y1="36" x2="8" y2="36" stroke="#FFD700" strokeWidth="2" opacity="0.7" strokeLinecap="round"/>
+    <line x1="76" y1="36" x2="92" y2="36" stroke="#FFD700" strokeWidth="2" opacity="0.7" strokeLinecap="round"/>
+    <rect x="28" y="85" width="44" height="10" rx="2" fill={color} stroke="rgba(255,215,0,0.4)" strokeWidth="1"/>
+    <path d="M28 95 L28 152 L50 152 L50 95 Z" fill={color} stroke="rgba(255,215,0,0.2)" strokeWidth="1"/>
+    <path d="M50 95 L72 95 L72 152 L50 152 Z" fill={color} stroke="rgba(255,215,0,0.2)" strokeWidth="1"/>
+    <line x1="26" y1="95" x2="26" y2="152" stroke="#FFD700" strokeWidth="1.5" opacity="0.55"/>
+    <line x1="74" y1="95" x2="74" y2="152" stroke="#FFD700" strokeWidth="1.5" opacity="0.55"/>
+  </svg>
+);
+const ShortsIcon = ({ color }) => (
+  <svg viewBox="0 0 100 90" style={{width:'100%',height:'100%'}}>
+    <rect x="18" y="4" width="64" height="14" rx="3" fill={color} stroke="rgba(255,215,0,0.45)" strokeWidth="1.5"/>
+    <rect x="18" y="7" width="64" height="5" fill="#FFD700" opacity="0.55" rx="1"/>
+    <line x1="42" y1="18" x2="39" y2="28" stroke="#FFD700" strokeWidth="1.5" opacity="0.7" strokeLinecap="round"/>
+    <line x1="58" y1="18" x2="61" y2="28" stroke="#FFD700" strokeWidth="1.5" opacity="0.7" strokeLinecap="round"/>
+    <path d="M18 18 L18 82 L50 82 L50 18 Z" fill={color} stroke="rgba(255,215,0,0.25)" strokeWidth="1"/>
+    <path d="M50 18 L82 18 L82 82 L50 82 Z" fill={color} stroke="rgba(255,215,0,0.25)" strokeWidth="1"/>
+    <text x="50" y="60" textAnchor="middle" fill="rgba(255,215,0,0.75)" fontSize="8" fontWeight="900" fontFamily="Inter,sans-serif" letterSpacing="1.5">GLORY</text>
+  </svg>
+);
+
+function getIcon(category, color) {
+  const c = color === '#FFD700' ? '#c8a800' : color === '#F5F5F5' ? '#e0e0e0' : color;
+  switch(category) {
+    case 'T-Shirt':       return <TeeIcon color={c}/>;
+    case 'Hoodie':        return <HoodieIcon color={c}/>;
+    case 'Cargo Pants':   return <CargoIcon color={c}/>;
+    case 'Bomber Jacket': return <BomberIcon color={c}/>;
+    case 'Cap':           return <CapIcon color={c}/>;
+    case 'Co-ord Set':    return <OutfitIcon color={c}/>;
+    case 'Tracksuit':     return <TracksuitIcon color={c}/>;
+    case 'Shorts':        return <ShortsIcon color={c}/>;
+    default:              return <TeeIcon color={c}/>;
+  }
+}
+
+/* ─── PRODUCTS DATA ──────────────────────────────────── */
+const PRODUCTS = [
+  { id:1, name:'GLORY TEE', category:'T-Shirt', price:89,
+    colors:['#0a0a0a','#1a1a1a','#FFD700','#F5F5F5'],
+    colorNames:['Onyx Black','Asphalt','Glory Gold','Ghost White'],
+    description:'Premium heavyweight cotton tee avec branding signature ASPHALT GLORY. Street-ready avec finitions luxe.',
+    specs:{ Matière:'100% Coton 280gsm', Coupe:'Oversized', Entretien:'Lavage froid', Origine:'Fabriqué au Portugal' },
+    badge:'BESTSELLER', sizes:['XS','S','M','L','XL','XXL'] },
+  { id:2, name:'ASPHALT HOODIE', category:'Hoodie', price:179,
+    colors:['#0a0a0a','#1a1a1a','#2d2d2d','#FFD700'],
+    colorNames:['Onyx Black','Asphalt','Charcoal','Glory Gold'],
+    description:'French terry hoodie avec logo brodé. Poche kangourou heavy-duty avec zip dissimulé doré.',
+    specs:{ Matière:'80% Coton 20% Poly 420gsm', Coupe:'Relaxed', Détails:'Broderie dorée', Entretien:'Machine froid' },
+    badge:'NEW', sizes:['XS','S','M','L','XL','XXL'] },
+  { id:3, name:'URBAN CARGO', category:'Cargo Pants', price:219,
+    colors:['#0a0a0a','#1a1a1a','#2d3748','#4a5568'],
+    colorNames:['Onyx Black','Asphalt','Navy Storm','Slate Gray'],
+    description:'Cargo multi-poches avec hardware doré en contraste. Tissu ripstop technique — luxe urbain absolu.',
+    specs:{ Matière:'65% Coton 35% Ripstop', Coupe:'Tapered', Poches:'6 utilitaires', Fermeture:'YKK doré' },
+    badge:'LIMITED', sizes:['28','30','32','34','36'] },
+  { id:4, name:'GLORY BOMBER', category:'Bomber Jacket', price:349,
+    colors:['#0a0a0a','#1a1a1a','#5c1010','#FFD700'],
+    colorNames:['Onyx Black','Asphalt','Crimson','Glory Gold'],
+    description:'Bomber satin premium avec broderie dorée. Silhouette MA-1 réinventée — doublure or en contraste.',
+    specs:{ Coque:'100% Satin', Doublure:'Contraste or', Coupe:'Regular', Hardware:'Zip YKK doré' },
+    badge:'EXCLUSIVE', sizes:['XS','S','M','L','XL','XXL'] },
+  { id:5, name:'GLORY CAP', category:'Cap', price:79,
+    colors:['#0a0a0a','#1a1a1a','#F5F5F5','#FFD700'],
+    colorNames:['Onyx Black','Asphalt','Ghost White','Glory Gold'],
+    description:'Casquette 6 panneaux structurée avec logo "A" brodé. Fermeture réglable à boucle dorée.',
+    specs:{ Matière:'100% Twill coton', Profil:'Haut structuré', Broderie:'Logo AG 3D', Taille:'Taille unique' },
+    badge:null, sizes:['One Size'] },
+  { id:6, name:'OUTFIT SET', category:'Co-ord Set', price:299,
+    colors:['#0a0a0a','#1a1a1a','#2d2d2d'],
+    colorNames:['Onyx Black','Asphalt','Charcoal'],
+    description:'Set coordonné Tee + Cargo ASPHALT GLORY. Le look complet, pensé ensemble. Bundle exclusif.',
+    specs:{ Inclus:'Tee + Cargo Pants', Matière:'Premium mixte', Coupe:'Oversized coordonné', Avantage:'Économie €8' },
+    badge:'BUNDLE', sizes:['XS/28','S/30','M/32','L/34','XL/36'] },
+  { id:7, name:'GLORY TRACKSUIT', category:'Tracksuit', price:269,
+    colors:['#0a0a0a','#1a1a1a','#FFD700','#2d2d2d'],
+    colorNames:['Onyx Black','Asphalt','Glory Gold','Charcoal'],
+    description:'Survêtement tricot technique avec bande dorée. Veste zip intégral + pantalon zip côté.',
+    specs:{ Matière:'100% Tricot Polyester', Veste:'Full zip côtelé', Pantalon:'Zip côté élastique', Coupe:'Athletic tapered' },
+    badge:'NEW', sizes:['XS','S','M','L','XL','XXL'] },
+  { id:8, name:'GLORY SHORTS', category:'Shorts', price:119,
+    colors:['#0a0a0a','#1a1a1a','#2d2d2d','#FFD700'],
+    colorNames:['Onyx Black','Asphalt','Charcoal','Glory Gold'],
+    description:'Short mesh premium avec branding GLORY doré. Fond doublé, taille coulissante.',
+    specs:{ Matière:'100% Mesh Polyester', Longueur:'18cm inseam', Poches:'2 côtés + 1 arrière', Doublure:'Fond intégré' },
+    badge:null, sizes:['XS','S','M','L','XL','XXL'] },
+];
+
+/* ─── GRID BACKGROUND ────────────────────────────────── */
+const GridBg = ({ opacity = 0.04 }) => (
+  <div className="absolute inset-0 pointer-events-none" style={{
+    backgroundImage:`linear-gradient(rgba(255,215,0,${opacity}) 1px,transparent 1px),linear-gradient(90deg,rgba(255,215,0,${opacity}) 1px,transparent 1px)`,
+    backgroundSize:'24px 24px',
+  }}/>
+);
+
+/* ─── LOGO ───────────────────────────────────────────── */
+const Logo = ({ size = 42 }) => (
+  <div style={{display:'flex',alignItems:'center',gap:12,cursor:'pointer'}}>
+    <svg viewBox="0 0 42 42" style={{width:size,height:size,overflow:'visible'}}>
+      <circle cx="21" cy="21" r="20" fill="#111" stroke="rgba(255,215,0,0.25)" strokeWidth="1"/>
+      <text x="21" y="29" textAnchor="middle" fill="white" fontSize="26" fontWeight="900" fontFamily="Inter,sans-serif">A</text>
+      <rect x="7" y="21.5" width="28" height="3" fill="#FFD700" rx="1.5"/>
+    </svg>
+    <div style={{lineHeight:1}}>
+      <div style={{fontWeight:900,letterSpacing:'0.18em',color:'#fff',fontSize:'0.95rem'}}>ASPHALT</div>
+      <div style={{fontWeight:900,letterSpacing:'0.18em',color:'#FFD700',fontSize:'0.95rem',marginTop:1}}>GLORY</div>
+    </div>
+  </div>
+);
+
+/* ─── HEADER ─────────────────────────────────────────── */
+function Header({ cartCount }) {
+  const [open, setOpen] = useState(false);
+  const nav = ['COLLECTION','LOOKBOOK','DROPS','ABOUT'];
+  return (
+    <header style={{position:'sticky',top:0,zIndex:50,background:'rgba(0,0,0,0.92)',borderBottom:'1px solid rgba(255,215,0,0.18)',backdropFilter:'blur(16px)'}}>
+      <div style={{maxWidth:1280,margin:'0 auto',padding:'0 24px'}}>
+        <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',height:64}}>
+          <Logo/>
+          <nav style={{display:'flex',gap:32}} className="hidden-mobile">
+            {nav.map(l => (
+              <a key={l} href="#collection" style={{color:'#fff',textDecoration:'none',fontSize:'0.65rem',fontWeight:700,letterSpacing:'0.18em'}}
+                onMouseEnter={e=>e.target.style.color='#FFD700'} onMouseLeave={e=>e.target.style.color='#fff'}>{l}</a>
+            ))}
+          </nav>
+          <div style={{display:'flex',alignItems:'center',gap:20}}>
+            <button style={{position:'relative',background:'none',border:'none',color:'#fff',cursor:'pointer',display:'flex'}}
+              onMouseEnter={e=>e.currentTarget.style.color='#FFD700'} onMouseLeave={e=>e.currentTarget.style.color='#fff'}>
+              <IconCart/>
+              {cartCount > 0 && (
+                <span className="anim-pulse" style={{position:'absolute',top:-10,right:-10,width:18,height:18,background:'#FFD700',borderRadius:'50%',display:'flex',alignItems:'center',justifyContent:'center',fontSize:10,fontWeight:900,color:'#000'}}>{cartCount > 9 ? '9+' : cartCount}</span>
+              )}
+            </button>
+            <button style={{background:'none',border:'none',color:'#fff',cursor:'pointer',display:'flex'}} onClick={()=>setOpen(!open)}>
+              {open ? <IconX size={22}/> : <IconMenu/>}
+            </button>
+          </div>
+        </div>
+      </div>
+      {open && (
+        <div style={{background:'rgba(8,8,8,0.98)',borderTop:'1px solid rgba(255,215,0,0.1)',padding:'8px 24px 16px'}}>
+          {nav.map(l => (
+            <a key={l} href="#collection" onClick={()=>setOpen(false)} style={{display:'flex',justifyContent:'space-between',alignItems:'center',color:'#fff',textDecoration:'none',fontSize:'0.7rem',fontWeight:700,letterSpacing:'0.18em',padding:'14px 0',borderBottom:'1px solid rgba(255,215,0,0.08)'}}
+              onMouseEnter={e=>e.currentTarget.style.color='#FFD700'} onMouseLeave={e=>e.currentTarget.style.color='#fff'}>
+              {l}<span style={{color:'#FFD700',opacity:.4}}>→</span>
+            </a>
+          ))}
+        </div>
+      )}
+    </header>
+  );
+}
+
+/* ─── HERO ───────────────────────────────────────────── */
+function Hero() {
+  return (
+    <section style={{position:'relative',minHeight:'100vh',background:'#000',display:'flex',alignItems:'center',justifyContent:'center',overflow:'hidden'}}>
+      <GridBg/>
+      <div style={{position:'absolute',top:'50%',left:'50%',transform:'translate(-50%,-50%)',width:700,height:700,borderRadius:'50%',background:'radial-gradient(ellipse,rgba(255,215,0,0.07) 0%,transparent 65%)',pointerEvents:'none'}}/>
+      <div style={{position:'relative',zIndex:10,textAlign:'center',padding:'0 16px'}}>
+        <div style={{marginBottom:24,display:'flex',alignItems:'center',justifyContent:'center',gap:12}}>
+          <div style={{height:1,width:48,background:'rgba(255,215,0,0.6)'}}/>
+          <span style={{color:'#FFD700',fontWeight:700,fontSize:'0.6rem',letterSpacing:'0.4em'}}>SS 2025 — COLLECTION</span>
+          <div style={{height:1,width:48,background:'rgba(255,215,0,0.6)'}}/>
+        </div>
+        <h1 style={{marginBottom:8,userSelect:'none'}}>
+          <span style={{display:'block',fontWeight:900,color:'#fff',lineHeight:0.9,fontSize:'clamp(4rem,13vw,10rem)',letterSpacing:'-0.02em'}}>ASPHALT</span>
+          <span className="shimmer-gold" style={{display:'block',fontWeight:900,lineHeight:0.9,fontSize:'clamp(4rem,13vw,10rem)',letterSpacing:'-0.02em'}}>GLORY</span>
+        </h1>
+        <div style={{display:'flex',alignItems:'center',justifyContent:'center',gap:16,margin:'28px 0'}}>
+          <div style={{height:1,width:80,background:'rgba(255,215,0,0.3)'}}/>
+          <div style={{width:6,height:6,borderRadius:'50%',background:'#FFD700',boxShadow:'0 0 8px rgba(255,215,0,0.8)'}}/>
+          <div style={{height:1,width:80,background:'rgba(255,215,0,0.3)'}}/>
+        </div>
+        <p style={{color:'#555',fontSize:'0.65rem',fontWeight:300,letterSpacing:'0.4em',marginBottom:36}}>WHERE THE STREET MEETS LUXURY</p>
+        <div style={{display:'flex',flexWrap:'wrap',gap:12,justifyContent:'center'}}>
+          <a href="#collection" className="btn-clip" style={{display:'inline-block',padding:'14px 36px',background:'#FFD700',color:'#000',fontWeight:900,fontSize:'0.65rem',letterSpacing:'0.18em',textDecoration:'none',transition:'background .2s'}}
+            onMouseEnter={e=>e.target.style.background='#fff'} onMouseLeave={e=>e.target.style.background='#FFD700'}>
+            SHOP COLLECTION
+          </a>
+          <a href="#" style={{display:'inline-block',padding:'14px 36px',border:'1px solid rgba(255,215,0,0.35)',color:'#FFD700',fontWeight:700,fontSize:'0.65rem',letterSpacing:'0.18em',textDecoration:'none',transition:'border-color .2s'}}
+            onMouseEnter={e=>e.target.style.borderColor='rgba(255,215,0,0.9)'} onMouseLeave={e=>e.target.style.borderColor='rgba(255,215,0,0.35)'}>
+            LOOKBOOK
+          </a>
+        </div>
+        <div style={{display:'flex',justifyContent:'center',gap:40,marginTop:56,paddingTop:32,borderTop:'1px solid rgba(255,215,0,0.08)'}}>
+          {[['8','Pièces'],['SS25','Season'],['100%','Premium']].map(([v,l])=>(
+            <div key={l} style={{textAlign:'center'}}>
+              <p style={{fontWeight:900,fontSize:'1.2rem',color:'#fff'}}>{v}</p>
+              <p style={{color:'#444',fontSize:'0.6rem',fontWeight:600,letterSpacing:'0.2em',marginTop:2}}>{l}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="anim-bounce" style={{position:'absolute',bottom:28,left:'50%',transform:'translateX(-50%)',display:'flex',flexDirection:'column',alignItems:'center',gap:6}}>
+        <span style={{color:'#FFD700',fontSize:'0.58rem',fontWeight:700,letterSpacing:'0.3em',opacity:.5}}>SCROLL</span>
+        <span style={{color:'#FFD700',opacity:.5}}><IconChevron/></span>
+      </div>
+    </section>
+  );
+}
+
+/* ─── PRODUCT CARD ───────────────────────────────────── */
+function ProductCard({ product, onView, onAddToCart }) {
+  const [selColor, setSelColor] = useState(product.colors[0]);
+  const [rot, setRot] = useState({x:0,y:0});
+  const [hovered, setHovered] = useState(false);
+  const [added, setAdded] = useState(false);
+  const ref = useRef(null);
+  const raf = useRef(null);
+
+  const onMove = useCallback(e => {
+    if (!ref.current) return;
+    if (raf.current) cancelAnimationFrame(raf.current);
+    raf.current = requestAnimationFrame(() => {
+      const r = ref.current?.getBoundingClientRect();
+      if (!r) return;
+      setRot({ x: ((e.clientY-r.top)/r.height - 0.5)*-22, y: ((e.clientX-r.left)/r.width - 0.5)*22 });
+    });
+  },[]);
+
+  const addCart = () => {
+    onAddToCart(product);
+    setAdded(true);
+    setTimeout(()=>setAdded(false),1200);
+  };
+
+  return (
+    <div ref={ref} onMouseMove={onMove} onMouseEnter={()=>setHovered(true)} onMouseLeave={()=>{setHovered(false);setRot({x:0,y:0});}} style={{perspective:900}}>
+      <div className="card-3d" style={{
+        background:'#0f0f0f',
+        border:`1px solid ${hovered?'rgba(255,215,0,0.45)':'rgba(255,215,0,0.1)'}`,
+        transform:`rotateX(${rot.x}deg) rotateY(${rot.y}deg) scale(${hovered?1.04:1})`,
+        transformStyle:'preserve-3d',
+        boxShadow: hovered ? '0 24px 70px rgba(255,215,0,0.22),0 0 40px rgba(255,215,0,0.1)' : '0 4px 24px rgba(0,0,0,0.6)',
+        position:'relative', overflow:'hidden',
+      }}>
+        {product.badge && (
+          <div className="btn-clip-sm" style={{position:'absolute',top:12,left:12,zIndex:20,padding:'4px 10px',background:'#FFD700',color:'#000',fontSize:'0.58rem',fontWeight:900,letterSpacing:'0.15em'}}>{product.badge}</div>
+        )}
+        {/* Visual */}
+        <div style={{height:230,background:'#080808',position:'relative',display:'flex',alignItems:'center',justifyContent:'center',overflow:'hidden'}}>
+          <GridBg/>
+          {hovered && <div style={{position:'absolute',width:160,height:160,borderRadius:'50%',background:'radial-gradient(circle,rgba(255,215,0,0.18) 0%,transparent 70%)',pointerEvents:'none'}}/>}
+          {/* corner accents */}
+          {[['top:0,left:0,borderTop,borderLeft'],['top:0,right:0,borderTop,borderRight'],['bottom:0,left:0,borderBottom,borderLeft'],['bottom:0,right:0,borderBottom,borderRight']].map((_, i) => {
+            const pos = [{top:0,left:0},{top:0,right:0},{bottom:0,left:0},{bottom:0,right:0}][i];
+            const borders = [{borderTop:'1px solid rgba(255,215,0,0.3)',borderLeft:'1px solid rgba(255,215,0,0.3)'},{borderTop:'1px solid rgba(255,215,0,0.3)',borderRight:'1px solid rgba(255,215,0,0.3)'},{borderBottom:'1px solid rgba(255,215,0,0.3)',borderLeft:'1px solid rgba(255,215,0,0.3)'},{borderBottom:'1px solid rgba(255,215,0,0.3)',borderRight:'1px solid rgba(255,215,0,0.3)'}][i];
+            return <div key={i} style={{position:'absolute',...pos,width:20,height:20,...borders}}/>;
+          })}
+          <div style={{position:'relative',zIndex:10,width:100,height:130,
+            filter: hovered ? 'drop-shadow(0 0 14px rgba(255,215,0,0.5))' : 'drop-shadow(0 4px 12px rgba(0,0,0,0.6))',
+            transform: hovered ? 'translateY(-4px) scale(1.06)' : 'translateY(0) scale(1)',
+            transition:'filter .35s ease,transform .35s ease',
+          }}>
+            {getIcon(product.category, selColor)}
+          </div>
+        </div>
+        {/* Info */}
+        <div style={{padding:16}}>
+          <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:6}}>
+            <div>
+              <p style={{color:'#FFD700',fontSize:'0.58rem',fontWeight:700,letterSpacing:'0.2em',marginBottom:4}}>{product.category.toUpperCase()}</p>
+              <h3 style={{color:'#fff',fontWeight:900,fontSize:'0.82rem',letterSpacing:'0.05em'}}>{product.name}</h3>
+            </div>
+            <span style={{color:'#FFD700',fontWeight:900,fontSize:'1.1rem'}}>€{product.price}</span>
+          </div>
+          {/* Colors */}
+          <div style={{display:'flex',gap:8,marginTop:12,marginBottom:16}}>
+            {product.colors.map((c,i) => (
+              <button key={c} title={product.colorNames[i]} onClick={()=>setSelColor(c)} style={{
+                width:18,height:18,borderRadius:'50%',background:c,cursor:'pointer',flexShrink:0,
+                border:`2px solid ${selColor===c?'#FFD700':'rgba(255,215,0,0.2)'}`,
+                boxShadow: selColor===c ? '0 0 0 2px rgba(255,215,0,0.35),0 0 8px rgba(255,215,0,0.5)' : 'none',
+                transform: selColor===c ? 'scale(1.2)' : 'scale(1)',
+                transition:'all .2s ease',
+              }}/>
+            ))}
+          </div>
+          {/* Buttons */}
+          <div style={{display:'flex',gap:8}}>
+            <button onClick={()=>onView(product,selColor)} style={{flex:1,display:'flex',alignItems:'center',justifyContent:'center',gap:6,padding:'10px 0',border:'1px solid rgba(255,215,0,0.3)',background:'transparent',color:'#FFD700',fontSize:'0.62rem',fontWeight:700,letterSpacing:'0.18em',cursor:'pointer',transition:'all .2s'}}
+              onMouseEnter={e=>{e.currentTarget.style.borderColor='rgba(255,215,0,0.9)';e.currentTarget.style.background='rgba(255,215,0,0.05)'}}
+              onMouseLeave={e=>{e.currentTarget.style.borderColor='rgba(255,215,0,0.3)';e.currentTarget.style.background='transparent'}}>
+              <IconEye/> VIEW
+            </button>
+            <button onClick={addCart} className="btn-clip-sm" style={{flex:1,display:'flex',alignItems:'center',justifyContent:'center',gap:4,padding:'10px 0',background:added?'#22c55e':'#FFD700',color:'#000',fontSize:'0.62rem',fontWeight:900,letterSpacing:'0.15em',border:'none',cursor:'pointer',transition:'background .3s'}}
+              onMouseEnter={e=>{if(!added)e.currentTarget.style.background='#fff'}}
+              onMouseLeave={e=>{if(!added)e.currentTarget.style.background='#FFD700'}}>
+              {added ? '✓ AJOUTÉ' : <><IconPlus size={12}/> CART</>}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ─── PRODUCT GRID ───────────────────────────────────── */
+function ProductGrid({ onView, onAddToCart }) {
+  return (
+    <section id="collection" style={{background:'#000',padding:'80px 24px'}}>
+      <div style={{maxWidth:1280,margin:'0 auto'}}>
+        <div style={{textAlign:'center',marginBottom:56}}>
+          <div style={{display:'flex',alignItems:'center',justifyContent:'center',gap:16,marginBottom:20}}>
+            <div style={{height:1,width:64,background:'rgba(255,215,0,0.25)'}}/>
+            <span style={{color:'#FFD700',fontSize:'0.6rem',fontWeight:900,letterSpacing:'0.35em'}}>SS 2025</span>
+            <div style={{height:1,width:64,background:'rgba(255,215,0,0.25)'}}/>
+          </div>
+          <h2 style={{fontWeight:900,color:'#fff',fontSize:'clamp(2rem,5vw,3.5rem)',letterSpacing:'-0.01em',lineHeight:1}}>
+            THE <span style={{color:'#FFD700'}}>COLLECTION</span>
+          </h2>
+          <p style={{color:'#555',fontSize:'0.8rem',fontWeight:300,letterSpacing:'0.2em',marginTop:12}}>8 pièces. 1 vision. Luxe urbain absolu.</p>
+        </div>
+        <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(240px,1fr))',gap:20}}>
+          {PRODUCTS.map(p => <ProductCard key={p.id} product={p} onView={onView} onAddToCart={onAddToCart}/>)}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ─── MODAL ──────────────────────────────────────────── */
+function Modal({ product, initialColor, onClose, onAddToCart }) {
+  const [selColor, setSelColor] = useState(initialColor || product.colors[0]);
+  const [selSize, setSelSize] = useState(product.sizes?.[2] || product.sizes?.[0]);
+  const [qty, setQty] = useState(1);
+  const [added, setAdded] = useState(false);
+  const [vis, setVis] = useState(false);
+
+  useEffect(() => {
+    requestAnimationFrame(()=>setVis(true));
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = ''; };
+  },[]);
+
+  useEffect(() => {
+    const fn = e => { if(e.key==='Escape') close(); };
+    window.addEventListener('keydown',fn);
+    return ()=>window.removeEventListener('keydown',fn);
+  },[]);
+
+  const close = () => { setVis(false); setTimeout(onClose,220); };
+  const addCart = () => { for(let i=0;i<qty;i++) onAddToCart(product); setAdded(true); setTimeout(()=>setAdded(false),1500); };
+  const colorName = product.colorNames?.[product.colors.indexOf(selColor)] || selColor;
+
+  return (
+    <div onClick={e=>e.target===e.currentTarget&&close()} style={{position:'fixed',inset:0,zIndex:100,display:'flex',alignItems:'center',justifyContent:'center',padding:16,background:vis?'rgba(0,0,0,0.88)':'rgba(0,0,0,0)',backdropFilter:vis?'blur(12px)':'none',transition:'background .22s ease,backdrop-filter .22s ease'}}>
+      <div className={vis?'anim-fade-up':''} style={{position:'relative',width:'100%',maxWidth:880,maxHeight:'90vh',overflowY:'auto',background:'#0a0a0a',border:'1px solid rgba(255,215,0,0.2)',display:'grid',gridTemplateColumns:'1fr'}}>
+        {/* Gold line top */}
+        <div style={{height:2,background:'linear-gradient(90deg,transparent,#FFD700,transparent)',gridColumn:'1/-1'}}/>
+        {/* Close */}
+        <button onClick={close} style={{position:'absolute',top:12,right:12,zIndex:10,width:36,height:36,display:'flex',alignItems:'center',justifyContent:'center',border:'1px solid rgba(255,215,0,0.2)',background:'rgba(255,215,0,0.05)',color:'#aaa',cursor:'pointer',transition:'all .2s'}}
+          onMouseEnter={e=>{e.currentTarget.style.borderColor='rgba(255,215,0,0.6)';e.currentTarget.style.color='#FFD700'}}
+          onMouseLeave={e=>{e.currentTarget.style.borderColor='rgba(255,215,0,0.2)';e.currentTarget.style.color='#aaa'}}>
+          <IconX/>
+        </button>
+        {/* Grid layout */}
+        <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(300px,1fr))'}}>
+          {/* Visual side */}
+          <div style={{minHeight:320,background:'#060606',borderRight:'1px solid rgba(255,215,0,0.1)',position:'relative',display:'flex',alignItems:'center',justifyContent:'center',overflow:'hidden'}}>
+            <GridBg/>
+            <div style={{position:'absolute',width:250,height:250,borderRadius:'50%',background:'radial-gradient(circle,rgba(255,215,0,0.13) 0%,transparent 70%)'}}/>
+            {[{top:0,left:0,borderTop:'2px solid rgba(255,215,0,0.3)',borderLeft:'2px solid rgba(255,215,0,0.3)'},{top:0,right:0,borderTop:'2px solid rgba(255,215,0,0.3)',borderRight:'2px solid rgba(255,215,0,0.3)'},{bottom:0,left:0,borderBottom:'2px solid rgba(255,215,0,0.3)',borderLeft:'2px solid rgba(255,215,0,0.3)'},{bottom:0,right:0,borderBottom:'2px solid rgba(255,215,0,0.3)',borderRight:'2px solid rgba(255,215,0,0.3)'}].map((s,i)=>(
+              <div key={i} style={{position:'absolute',width:28,height:28,...s}}/>
+            ))}
+            <div className="anim-rock" style={{width:150,height:190,filter:'drop-shadow(0 0 18px rgba(255,215,0,0.4)) drop-shadow(0 8px 24px rgba(0,0,0,0.8))',position:'relative',zIndex:10}}>
+              {getIcon(product.category, selColor)}
+            </div>
+            {product.badge && (
+              <div className="btn-clip-sm" style={{position:'absolute',top:16,left:16,padding:'4px 10px',background:'#FFD700',color:'#000',fontSize:'0.58rem',fontWeight:900,letterSpacing:'0.15em'}}>{product.badge}</div>
+            )}
+            <div style={{position:'absolute',bottom:16,left:16,right:16,display:'flex',alignItems:'center',gap:4,opacity:.6}}>
+              {[...Array(5)].map((_,i)=><IconStar key={i}/>)}
+              <span style={{color:'#fff',fontSize:'0.65rem',fontWeight:600,marginLeft:4}}>4.9 (128 avis)</span>
+            </div>
+          </div>
+          {/* Info side */}
+          <div style={{padding:'28px 28px 24px'}}>
+            <p style={{color:'#FFD700',fontSize:'0.58rem',fontWeight:700,letterSpacing:'0.25em',marginBottom:8}}>ASPHALT GLORY — {product.category.toUpperCase()}</p>
+            <h2 style={{color:'#fff',fontWeight:900,fontSize:'clamp(1.5rem,3vw,2rem)',letterSpacing:'-0.01em',lineHeight:1,marginBottom:8}}>{product.name}</h2>
+            <div style={{display:'flex',alignItems:'baseline',gap:12,marginBottom:20}}>
+              <span style={{color:'#FFD700',fontWeight:900,fontSize:'1.9rem',lineHeight:1}}>€{product.price}</span>
+              <span style={{color:'#444',fontSize:'0.85rem',textDecoration:'line-through'}}>€{Math.round(product.price*1.25)}</span>
+              <span style={{color:'#22c55e',fontSize:'0.7rem',fontWeight:700}}>-20%</span>
+            </div>
+            <p style={{color:'#666',fontSize:'0.8rem',lineHeight:1.6,marginBottom:20}}>{product.description}</p>
+            {/* Colors */}
+            <div style={{marginBottom:20}}>
+              <p style={{color:'#fff',fontSize:'0.65rem',fontWeight:700,letterSpacing:'0.2em',marginBottom:10}}>COULEUR — <span style={{color:'#FFD700'}}>{colorName}</span></p>
+              <div style={{display:'flex',gap:10,flexWrap:'wrap'}}>
+                {product.colors.map((c,i)=>(
+                  <button key={c} title={product.colorNames?.[i]} onClick={()=>setSelColor(c)} style={{width:26,height:26,borderRadius:'50%',background:c,cursor:'pointer',border:`2px solid ${selColor===c?'#FFD700':'rgba(255,255,255,0.12)'}`,boxShadow:selColor===c?'0 0 0 3px rgba(255,215,0,0.3),0 0 12px rgba(255,215,0,0.5)':'none',transform:selColor===c?'scale(1.18)':'scale(1)',transition:'all .2s'}}/>
+                ))}
+              </div>
+            </div>
+            {/* Sizes */}
+            {product.sizes && (
+              <div style={{marginBottom:20}}>
+                <div style={{display:'flex',justifyContent:'space-between',marginBottom:10}}>
+                  <p style={{color:'#fff',fontSize:'0.65rem',fontWeight:700,letterSpacing:'0.2em'}}>TAILLE — <span style={{color:'#FFD700'}}>{selSize}</span></p>
+                  <a href="#" style={{color:'#555',fontSize:'0.6rem',textDecoration:'none'}} onMouseEnter={e=>e.target.style.color='#FFD700'} onMouseLeave={e=>e.target.style.color='#555'}>GUIDE TAILLES</a>
+                </div>
+                <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
+                  {product.sizes.map(s=>(
+                    <button key={s} onClick={()=>setSelSize(s)} style={{padding:'6px 12px',fontSize:'0.62rem',fontWeight:700,letterSpacing:'0.1em',background:selSize===s?'#FFD700':'transparent',color:selSize===s?'#000':'rgba(255,255,255,0.5)',border:`1px solid ${selSize===s?'#FFD700':'rgba(255,255,255,0.12)'}`,cursor:'pointer',transition:'all .2s'}}
+                      onMouseEnter={e=>{if(selSize!==s){e.currentTarget.style.borderColor='rgba(255,215,0,0.5)';e.currentTarget.style.color='#FFD700'}}}
+                      onMouseLeave={e=>{if(selSize!==s){e.currentTarget.style.borderColor='rgba(255,255,255,0.12)';e.currentTarget.style.color='rgba(255,255,255,0.5)'}}}>
+                      {s}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {/* Qty + Add */}
+            <div style={{display:'flex',gap:10,marginBottom:20}}>
+              <div style={{display:'flex',alignItems:'center',border:'1px solid rgba(255,215,0,0.2)'}}>
+                <button onClick={()=>setQty(q=>Math.max(1,q-1))} style={{width:40,height:44,display:'flex',alignItems:'center',justifyContent:'center',background:'none',border:'none',color:'#fff',cursor:'pointer'}} onMouseEnter={e=>e.currentTarget.style.color='#FFD700'} onMouseLeave={e=>e.currentTarget.style.color='#fff'}><IconMinus/></button>
+                <span style={{width:40,textAlign:'center',color:'#fff',fontWeight:700}}>{qty}</span>
+                <button onClick={()=>setQty(q=>q+1)} style={{width:40,height:44,display:'flex',alignItems:'center',justifyContent:'center',background:'none',border:'none',color:'#fff',cursor:'pointer'}} onMouseEnter={e=>e.currentTarget.style.color='#FFD700'} onMouseLeave={e=>e.currentTarget.style.color='#fff'}><IconPlus/></button>
+              </div>
+              <button onClick={addCart} className="btn-clip" style={{flex:1,display:'flex',alignItems:'center',justifyContent:'center',gap:8,padding:'0 16px',height:44,background:added?'#22c55e':'#FFD700',color:'#000',fontWeight:900,fontSize:'0.65rem',letterSpacing:'0.18em',border:'none',cursor:'pointer',transition:'background .3s ease'}}
+                onMouseEnter={e=>{if(!added)e.currentTarget.style.background='#fff'}} onMouseLeave={e=>{if(!added)e.currentTarget.style.background='#FFD700'}}>
+                <IconBag/>{added?'✓ AJOUTÉ AU PANIER':'AJOUTER AU PANIER'}
+              </button>
+            </div>
+            {/* Specs */}
+            <div style={{paddingTop:20,borderTop:'1px solid rgba(255,215,0,0.1)'}}>
+              <p style={{color:'#fff',fontSize:'0.65rem',fontWeight:700,letterSpacing:'0.2em',marginBottom:12}}>CARACTÉRISTIQUES</p>
+              <div style={{display:'grid',gap:8}}>
+                {Object.entries(product.specs).map(([k,v])=>(
+                  <div key={k} style={{display:'flex',justifyContent:'space-between',gap:16}}>
+                    <span style={{color:'#555',fontSize:'0.68rem',fontWeight:600}}>{k}</span>
+                    <span style={{color:'#bbb',fontSize:'0.68rem',textAlign:'right'}}>{v}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+            {/* Trust */}
+            <div style={{display:'flex',gap:20,marginTop:20,paddingTop:16,borderTop:'1px solid rgba(255,215,0,0.06)'}}>
+              {[['🚚','Livraison 48h'],['↩','Retour 30j'],['🔒','Paiement sécurisé']].map(([ico,lbl])=>(
+                <div key={lbl} style={{display:'flex',alignItems:'center',gap:6}}>
+                  <span style={{fontSize:'0.75rem'}}>{ico}</span>
+                  <span style={{color:'#555',fontSize:'0.6rem'}}>{lbl}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ─── FOOTER ─────────────────────────────────────────── */
+function Footer() {
+  const links = { Marque:['À propos','Notre histoire','Lookbook','Presse'], Collection:['Tee-shirts','Hoodies','Cargos','Bombers'], Support:['Livraison','Retours','Guide tailles','FAQ'] };
+  return (
+    <footer style={{background:'#050505',borderTop:'1px solid rgba(255,215,0,0.1)'}}>
+      {/* Newsletter */}
+      <div style={{padding:'36px 24px',borderBottom:'1px solid rgba(255,215,0,0.07)'}}>
+        <div style={{maxWidth:1280,margin:'0 auto',display:'flex',flexWrap:'wrap',alignItems:'center',justifyContent:'space-between',gap:24}}>
+          <div>
+            <h3 style={{color:'#fff',fontWeight:900,fontSize:'1.1rem',marginBottom:4}}>REJOINS LA <span style={{color:'#FFD700'}}>GLORY</span></h3>
+            <p style={{color:'#555',fontSize:'0.7rem',letterSpacing:'0.1em'}}>Drops et exclusivités en avant-première</p>
+          </div>
+          <div style={{display:'flex',maxWidth:360,width:'100%'}}>
+            <input type="email" placeholder="ton@email.com" style={{flex:1,background:'#0f0f0f',border:'1px solid rgba(255,215,0,0.2)',borderRight:'none',color:'#fff',padding:'12px 16px',fontSize:'0.75rem',outline:'none'}}/>
+            <button style={{padding:'12px 18px',background:'#FFD700',color:'#000',fontWeight:900,fontSize:'0.65rem',letterSpacing:'0.12em',border:'none',cursor:'pointer'}} onMouseEnter={e=>e.target.style.background='#fff'} onMouseLeave={e=>e.target.style.background='#FFD700'}>JOIN</button>
+          </div>
+        </div>
+      </div>
+      {/* Main */}
+      <div style={{padding:'48px 24px',maxWidth:1280,margin:'0 auto',display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(160px,1fr))',gap:40}}>
+        <div style={{gridColumn:'span 1'}}>
+          <Logo size={36}/>
+          <p style={{color:'#555',fontSize:'0.72rem',lineHeight:1.7,marginTop:14,maxWidth:220}}>Né du béton et de l'or — streetwear de luxe pour ceux qui refusent de choisir.</p>
+          <div style={{display:'flex',gap:10,marginTop:16}}>
+            {[[IconInsta,'Instagram'],[IconTwitter,'Twitter'],[IconYT,'YouTube']].map(([I,l])=>(
+              <a key={l} href="#" title={l} style={{width:34,height:34,display:'flex',alignItems:'center',justifyContent:'center',border:'1px solid rgba(255,215,0,0.15)',color:'#555',textDecoration:'none',transition:'all .2s'}}
+                onMouseEnter={e=>{e.currentTarget.style.borderColor='rgba(255,215,0,0.5)';e.currentTarget.style.color='#FFD700'}}
+                onMouseLeave={e=>{e.currentTarget.style.borderColor='rgba(255,215,0,0.15)';e.currentTarget.style.color='#555'}}>
+                <I/>
+              </a>
+            ))}
+          </div>
+        </div>
+        {Object.entries(links).map(([section,items])=>(
+          <div key={section}>
+            <h4 style={{color:'#fff',fontWeight:900,fontSize:'0.62rem',letterSpacing:'0.25em',marginBottom:16}}>{section.toUpperCase()}</h4>
+            <ul style={{listStyle:'none'}}>
+              {items.map(item=>(
+                <li key={item} style={{marginBottom:10}}>
+                  <a href="#" style={{color:'#555',fontSize:'0.75rem',textDecoration:'none',transition:'color .2s'}}
+                    onMouseEnter={e=>e.target.style.color='#FFD700'} onMouseLeave={e=>e.target.style.color='#555'}>{item}</a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+      {/* Bottom */}
+      <div style={{padding:'16px 24px',borderTop:'1px solid rgba(255,215,0,0.07)',display:'flex',flexWrap:'wrap',justifyContent:'space-between',alignItems:'center',gap:12,maxWidth:1280,margin:'0 auto'}}>
+        <p style={{color:'#333',fontSize:'0.65rem'}}>© 2025 ASPHALT GLORY. Tous droits réservés.</p>
+        <div style={{display:'flex',gap:20}}>
+          {['Confidentialité','CGV','Cookies'].map(l=>(
+            <a key={l} href="#" style={{color:'#333',fontSize:'0.62rem',textDecoration:'none'}} onMouseEnter={e=>e.target.style.color='#FFD700'} onMouseLeave={e=>e.target.style.color='#333'}>{l}</a>
+          ))}
+        </div>
+      </div>
+    </footer>
+  );
+}
+
+/* ─── APP ────────────────────────────────────────────── */
+function App() {
+  const [cart, setCart] = useState([]);
+  const [modal, setModal] = useState(null);
+
+  const addToCart = useCallback(p => setCart(prev=>[...prev,p]),[]);
+  const viewProduct = useCallback((p,c) => setModal({product:p,color:c||p.colors[0]}),[]);
+  const closeModal = useCallback(()=>setModal(null),[]);
+
+  return (
+    <div style={{minHeight:'100vh',background:'#000',color:'#fff',fontFamily:'Inter,sans-serif'}}>
+      <Header cartCount={cart.length}/>
+      <Hero/>
+      <ProductGrid onView={viewProduct} onAddToCart={addToCart}/>
+      <Footer/>
+      {modal && <Modal product={modal.product} initialColor={modal.color} onClose={closeModal} onAddToCart={addToCart}/>}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
