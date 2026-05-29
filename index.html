@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Kart Racer</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #000; display: flex; align-items: center; justify-content: center; height: 100vh; overflow: hidden; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const W = 1280, H = 720;
+
+function resize() {
+  const scale = Math.min(window.innerWidth / W, window.innerHeight / H);
+  canvas.width = W; canvas.height = H;
+  canvas.style.width = (W * scale) + 'px';
+  canvas.style.height = (H * scale) + 'px';
+}
+resize();
+window.addEventListener('resize', resize);
+
+const keys = {};
+window.addEventListener('keydown', e => { keys[e.code] = true; e.preventDefault(); });
+window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+// Control points for the circuit
+const controlPoints = [
+  {x:640, y:600}, {x:820, y:590}, {x:980, y:555}, {x:1080, y:475},
+  {x:1120, y:360}, {x:1075, y:245}, {x:960, y:165}, {x:800, y:148},
+  {x:655, y:168}, {x:535, y:232}, {x:455, y:325}, {x:395, y:240},
+  {x:315, y:158}, {x:188, y:160}, {x:108, y:262}, {x:118, y:382},
+  {x:178, y:472}, {x:298, y:542}, {x:458, y:590}, {x:558, y:600},
+];
+
+function catmullRom(p0, p1, p2, p3, t) {
+  const t2 = t*t, t3 = t2*t;
+  return {
+    x: 0.5*((2*p1.x)+(-p0.x+p2.x)*t+(2*p0.x-5*p1.x+4*p2.x-p3.x)*t2+(-p0.x+3*p1.x-3*p2.x+p3.x)*t3),
+    y: 0.5*((2*p1.y)+(-p0.y+p2.y)*t+(2*p0.y-5*p1.y+4*p2.y-p3.y)*t2+(-p0.y+3*p1.y-3*p2.y+p3.y)*t3),
+  };
+}
+
+function buildTrack(pts, samples) {
+  const n = pts.length, result = [];
+  for (let i = 0; i < n; i++) {
+    const p0 = pts[(i-1+n)%n], p1 = pts[i], p2 = pts[(i+1)%n], p3 = pts[(i+2)%n];
+    for (let s = 0; s < samples; s++) result.push(catmullRom(p0, p1, p2, p3, s/samples));
+  }
+  return result;
+}
+
+const trackPoints = buildTrack(controlPoints, 6);
+const TRACK_HW = 82;
+const KART_R = 14;
+const TOTAL_LAPS = 3;
+
+function trackTangent(i) {
+  const n = trackPoints.length;
+  const a = trackPoints[(i-1+n)%n], b = trackPoints[(i+1)%n];
+  const dx = b.x-a.x, dy = b.y-a.y, len = Math.sqrt(dx*dx+dy*dy)||1;
+  return {x:dx/len, y:dy/len};
+}
+
+const NUM_CHECKS = 8;
+const checkpoints = [];
+for (let i = 0; i < NUM_CHECKS; i++) {
+  const idx = Math.floor(i * trackPoints.length / NUM_CHECKS);
+  const p = trackPoints[idx];
+  const t = trackTangent(idx);
+  checkpoints.push({x:p.x, y:p.y, nx:-t.y, ny:t.x, idx});
+}
+
+function nearestTrackIdx(x, y) {
+  let best=0, bestD=Infinity;
+  for (let i=0; i<trackPoints.length; i++) {
+    const dx=trackPoints[i].x-x, dy=trackPoints[i].y-y, d=dx*dx+dy*dy;
+    if (d<bestD){bestD=d;best=i;}
+  }
+  return best;
+}
+
+function closestOnSeg(px, py, ax, ay, bx, by) {
+  const dx=bx-ax, dy=by-ay, len2=dx*dx+dy*dy;
+  if (!len2) return {x:ax,y:ay};
+  const t=Math.max(0,Math.min(1,((px-ax)*dx+(py-ay)*dy)/len2));
+  return {x:ax+t*dx, y:ay+t*dy};
+}
+
+// Particles
+const particles = [];
+function emitParticle(x, y, color, vscale=1) {
+  if (particles.length >= 80) return;
+  const a = Math.random()*Math.PI*2, s = (Math.random()*30+8)*vscale;
+  particles.push({x, y, vx:Math.cos(a)*s, vy:Math.sin(a)*s, life:1, size:Math.random()*5+2, color});
+}
+
+function updateParticles(dt) {
+  for (let i=particles.length-1; i>=0; i--) {
+    const p=particles[i];
+    p.x+=p.vx*dt; p.y+=p.vy*dt; p.vx*=0.92; p.vy*=0.92;
+    p.life-=dt*2.2;
+    if (p.life<=0) particles.splice(i,1);
+  }
+}
+
+// Kart state
+const MAX_SPEED=380, ACCEL=230, FRICTION=145, BRAKE=330, TURN_BASE=2.25, MIN_DRIFT_SPD=105;
+
+const kart = {
+  x:trackPoints[0].x, y:trackPoints[0].y,
+  angle:0, speed:0,
+  driftAngle:0, driftSide:1, drifting:false,
+  steer:0,
+  nextCheck:0, lap:0,
+  lapStart:0, lapTime:0, bestLap:Infinity,
+  shakeTimer:0,
+};
+{
+  const t=trackTangent(0);
+  kart.angle=Math.atan2(t.y, t.x);
+}
+
+let state='start', countdownVal=3, countdownTimer=0;
+let camX=kart.x, camY=kart.y, shakeX=0, shakeY=0;
+let bestLapFlash=0;
+
+function startCountdown() {
+  state='countdown'; countdownVal=3; countdownTimer=1; kart.speed=0;
+  kart.lapStart=performance.now();
+}
+
+function resetKart() {
+  kart.x=trackPoints[0].x; kart.y=trackPoints[0].y;
+  const t=trackTangent(0); kart.angle=Math.atan2(t.y,t.x);
+  kart.speed=0; kart.driftAngle=0; kart.drifting=false; kart.steer=0;
+  kart.nextCheck=0; kart.lap=0;
+  kart.lapStart=performance.now(); kart.lapTime=0;
+  camX=kart.x; camY=kart.y; particles.length=0; bestLapFlash=0;
+}
+
+function update(dt) {
+  if (state==='countdown') {
+    countdownTimer-=dt;
+    if (countdownTimer<=0) {
+      countdownVal--;
+      if (countdownVal<=0) { state='racing'; kart.lapStart=performance.now(); }
+      else countdownTimer=1;
+    }
+    return;
+  }
+  if (state!=='racing') return;
+
+  const up=keys['ArrowUp']||keys['KeyW'];
+  const dn=keys['ArrowDown']||keys['KeyS'];
+  const lt=keys['ArrowLeft']||keys['KeyA'];
+  const rt=keys['ArrowRight']||keys['KeyD'];
+  const dk=keys['Space']||keys['ShiftLeft']||keys['ShiftRight'];
+
+  if (up) kart.speed+=ACCEL*dt;
+  else if (dn) kart.speed-=BRAKE*dt;
+  else kart.speed-=FRICTION*dt;
+  kart.speed=Math.max(0,Math.min(MAX_SPEED,kart.speed));
+
+  const tf=1-0.55*(kart.speed/MAX_SPEED);
+  kart.steer=0;
+  if (lt){kart.angle-=TURN_BASE*tf*dt; kart.steer=-1;}
+  if (rt){kart.angle+=TURN_BASE*tf*dt; kart.steer=1;}
+
+  if (dk && kart.speed>MIN_DRIFT_SPD) {
+    if (!kart.drifting){kart.drifting=true; kart.driftSide=kart.steer||1;}
+    kart.driftAngle+=(0.52-kart.driftAngle)*dt*5;
+  } else {
+    kart.drifting=false;
+    kart.driftAngle+=(0-kart.driftAngle)*dt*8;
+  }
+  if (Math.abs(kart.driftAngle)<0.005) kart.driftAngle=0;
+
+  const velAngle=kart.angle+kart.driftAngle*kart.driftSide;
+  kart.x+=Math.cos(velAngle)*kart.speed*dt;
+  kart.y+=Math.sin(velAngle)*kart.speed*dt;
+
+  const ni=nearestTrackIdx(kart.x,kart.y);
+  const np=trackPoints[ni];
+  const distC=Math.sqrt((kart.x-np.x)**2+(kart.y-np.y)**2);
+  if (distC>TRACK_HW) {
+    kart.speed*=Math.pow(0.91,dt*60);
+    if (Math.random()<0.25) emitParticle(kart.x,kart.y,'#8B7355');
+  }
+
+  const tn=trackPoints.length;
+  for (let di=-7; di<=7; di++) {
+    const i=(ni+di+tn)%tn, j=(i+1)%tn;
+    const a=trackPoints[i], b=trackPoints[j];
+    const c=closestOnSeg(kart.x,kart.y,a.x,a.y,b.x,b.y);
+    const dx=kart.x-c.x, dy=kart.y-c.y, dist=Math.sqrt(dx*dx+dy*dy);
+    const minD=TRACK_HW+KART_R;
+    if (dist>TRACK_HW+4 && dist<minD+22 && dist>0) {
+      const push=(minD-dist)/dist;
+      kart.x+=dx*push*0.5; kart.y+=dy*push*0.5;
+      kart.speed*=0.45;
+      if (kart.shakeTimer<=0) kart.shakeTimer=0.2;
+    }
+  }
+
+  if (kart.drifting && kart.speed>50) {
+    const rx=kart.x-Math.cos(kart.angle)*14, ry=kart.y-Math.sin(kart.angle)*14;
+    emitParticle(rx+(Math.random()-.5)*10, ry+(Math.random()-.5)*10, 'rgba(220,220,220,0.85)');
+    if (Math.random()<0.4) emitParticle(rx,ry,'rgba(255,200,80,0.5)');
+  }
+
+  updateParticles(dt);
+
+  const ck=checkpoints[kart.nextCheck];
+  const dx2=kart.x-ck.x, dy2=kart.y-ck.y;
+  if (Math.sqrt(dx2*dx2+dy2*dy2)<TRACK_HW+12) {
+    kart.nextCheck=(kart.nextCheck+1)%NUM_CHECKS;
+    if (kart.nextCheck===0) {
+      kart.lap++;
+      const now=performance.now();
+      kart.lapTime=(now-kart.lapStart)/1000;
+      if (kart.lapTime<kart.bestLap){kart.bestLap=kart.lapTime; bestLapFlash=2.5;}
+      kart.lapStart=now;
+      if (kart.lap>=TOTAL_LAPS) state='finished';
+    }
+  }
+  if (bestLapFlash>0) bestLapFlash-=dt;
+
+  camX+=(kart.x-camX)*Math.min(1,dt*7);
+  camY+=(kart.y-camY)*Math.min(1,dt*7);
+  if (kart.shakeTimer>0){
+    kart.shakeTimer-=dt;
+    shakeX=(Math.random()-.5)*8; shakeY=(Math.random()-.5)*8;
+  } else {shakeX=0;shakeY=0;}
+}
+
+function fmtTime(s) {
+  if (!isFinite(s)) return '--:--.---';
+  const m=Math.floor(s/60), sec=Math.floor(s%60), ms=Math.floor((s%1)*1000);
+  return `${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}.${String(ms).padStart(3,'0')}`;
+}
+
+function drawTransformed(x, y, angle, fn) {
+  ctx.save(); ctx.translate(x,y); ctx.rotate(angle); fn(); ctx.restore();
+}
+
+function drawTrack() {
+  ctx.lineCap='round'; ctx.lineJoin='round';
+  ctx.beginPath();
+  ctx.moveTo(trackPoints[0].x,trackPoints[0].y);
+  for (let i=1;i<trackPoints.length;i++) ctx.lineTo(trackPoints[i].x,trackPoints[i].y);
+  ctx.closePath();
+
+  ctx.strokeStyle='#575757';
+  ctx.lineWidth=TRACK_HW*2;
+  ctx.stroke();
+
+  // Kerb stripes (alternating red/white)
+  ctx.strokeStyle='rgba(255,255,255,0.15)';
+  ctx.lineWidth=2;
+  ctx.setLineDash([30,30]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Center line
+  ctx.strokeStyle='rgba(255,255,150,0.35)';
+  ctx.lineWidth=2;
+  ctx.setLineDash([22,22]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Start/finish line
+  const s0=trackPoints[0], t0=trackTangent(0);
+  ctx.save();
+  ctx.translate(s0.x,s0.y);
+  ctx.rotate(Math.atan2(t0.y,t0.x)+Math.PI/2);
+  const sw=TRACK_HW*2/8;
+  for (let i=0;i<8;i++) {
+    ctx.fillStyle=i%2===0?'#fff':'#111';
+    ctx.fillRect(-TRACK_HW+i*sw,-7,sw,14);
+  }
+  ctx.restore();
+}
+
+function drawKart() {
+  drawTransformed(kart.x, kart.y, kart.angle, () => {
+    // Shadow
+    ctx.fillStyle='rgba(0,0,0,0.28)';
+    ctx.beginPath(); ctx.ellipse(3,5,20,11,0,0,Math.PI*2); ctx.fill();
+
+    // Rear wheels
+    ctx.fillStyle='#1a1a1a';
+    for (const [wx,wy] of [[-14,-12],[-14,12]]) {
+      ctx.save(); ctx.translate(wx,wy);
+      ctx.fillRect(-5,-4,10,8);
+      ctx.restore();
+    }
+    // Front wheels (steered)
+    const sa=kart.steer*0.38;
+    for (const [wx,wy] of [[12,-12],[12,12]]) {
+      ctx.save(); ctx.translate(wx,wy); ctx.rotate(sa);
+      ctx.fillStyle='#1a1a1a';
+      ctx.fillRect(-5,-3,10,6);
+      ctx.restore();
+    }
+
+    // Body
+    ctx.fillStyle=kart.drifting?'#ff6b35':'#e63946';
+    ctx.beginPath(); ctx.roundRect(-17,-10,34,20,4); ctx.fill();
+    ctx.strokeStyle='#b5182d'; ctx.lineWidth=1.5; ctx.stroke();
+
+    // Cockpit
+    ctx.fillStyle='#023e8a';
+    ctx.beginPath(); ctx.roundRect(-3,-8,15,16,3); ctx.fill();
+
+    // Helmet
+    ctx.fillStyle='#ffb703';
+    ctx.beginPath(); ctx.arc(6,0,5,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle='#d4a017'; ctx.lineWidth=1; ctx.stroke();
+
+    // Speed streaks
+    if (kart.speed>260) {
+      const alpha=(kart.speed-260)/(MAX_SPEED-260)*0.55;
+      ctx.strokeStyle=`rgba(255,255,255,${alpha})`;
+      ctx.lineWidth=1.2;
+      for (let i=-1;i<=1;i++) {
+        const len=15+Math.random()*12;
+        ctx.beginPath(); ctx.moveTo(-17,i*5); ctx.lineTo(-17-len,i*5); ctx.stroke();
+      }
+    }
+  });
+}
+
+function drawParticles() {
+  for (const p of particles) {
+    ctx.globalAlpha=Math.max(0,p.life);
+    ctx.fillStyle=p.color;
+    ctx.beginPath(); ctx.arc(p.x,p.y,p.size*Math.max(0,p.life),0,Math.PI*2); ctx.fill();
+  }
+  ctx.globalAlpha=1;
+}
+
+function drawMinimap() {
+  const mx=16, my=H-118, mw=148, mh=88;
+  ctx.fillStyle='rgba(0,0,0,0.52)';
+  ctx.beginPath(); ctx.roundRect(mx-4,my-4,mw+8,mh+8,7); ctx.fill();
+
+  let minX=Infinity, maxX=-Infinity, minY=Infinity, maxY=-Infinity;
+  for (const p of trackPoints) {
+    minX=Math.min(minX,p.x); maxX=Math.max(maxX,p.x);
+    minY=Math.min(minY,p.y); maxY=Math.max(maxY,p.y);
+  }
+  const sc=Math.min(mw/(maxX-minX),mh/(maxY-minY))*0.88;
+  const ox=mx+mw/2-(minX+maxX)/2*sc, oy=my+mh/2-(minY+maxY)/2*sc;
+  const toM=p=>({x:p.x*sc+ox, y:p.y*sc+oy});
+
+  ctx.beginPath();
+  const m0=toM(trackPoints[0]); ctx.moveTo(m0.x,m0.y);
+  for (let i=1;i<trackPoints.length;i++){const m=toM(trackPoints[i]); ctx.lineTo(m.x,m.y);}
+  ctx.closePath();
+  ctx.strokeStyle='rgba(160,160,160,0.7)'; ctx.lineWidth=TRACK_HW*sc*2; ctx.lineCap='round'; ctx.lineJoin='round'; ctx.stroke();
+  ctx.strokeStyle='#888'; ctx.lineWidth=1; ctx.stroke();
+
+  const km=toM(kart);
+  ctx.fillStyle='#e63946'; ctx.beginPath(); ctx.arc(km.x,km.y,4,0,Math.PI*2); ctx.fill();
+  ctx.strokeStyle='#fff'; ctx.lineWidth=1.2; ctx.stroke();
+}
+
+function drawHUD() {
+  ctx.resetTransform();
+
+  // Timer box
+  ctx.fillStyle='rgba(0,0,0,0.52)';
+  ctx.beginPath(); ctx.roundRect(14,14,248,72,8); ctx.fill();
+  const elapsed=state==='racing'?(performance.now()-kart.lapStart)/1000:kart.lapTime;
+  ctx.fillStyle='#fff'; ctx.font='bold 28px monospace'; ctx.fillText(fmtTime(elapsed),24,50);
+  ctx.fillStyle='#ffb703'; ctx.font='14px monospace';
+  ctx.fillText('BEST: '+fmtTime(kart.bestLap),24,74);
+
+  // Best lap flash
+  if (bestLapFlash>0) {
+    const alpha=Math.min(1,bestLapFlash)*0.9;
+    ctx.fillStyle=`rgba(255,200,0,${alpha})`;
+    ctx.font='bold 22px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('NOUVEAU MEILLEUR TOUR!', W/2, 50);
+    ctx.textAlign='left';
+  }
+
+  // Lap counter
+  ctx.fillStyle='rgba(0,0,0,0.52)';
+  ctx.beginPath(); ctx.roundRect(W-162,14,148,62,8); ctx.fill();
+  ctx.fillStyle='#fff'; ctx.font='bold 22px sans-serif'; ctx.textAlign='center';
+  ctx.fillText(`TOUR ${Math.min(kart.lap+1,TOTAL_LAPS)} / ${TOTAL_LAPS}`, W-88, 40);
+  ctx.fillStyle=kart.lap>=TOTAL_LAPS?'#4caf50':'#aaa';
+  ctx.font='13px sans-serif'; ctx.fillText(kart.lap>=TOTAL_LAPS?'TERMINE!':'en course', W-88, 62);
+  ctx.textAlign='left';
+
+  // Speed bar
+  const bw=200, bh=12, bx=W/2-bw/2, by=H-36;
+  ctx.fillStyle='rgba(0,0,0,0.5)'; ctx.beginPath(); ctx.roundRect(bx-4,by-4,bw+8,bh+8,6); ctx.fill();
+  const sp=kart.speed/MAX_SPEED;
+  const bc=sp>0.85?'#ff6b35':sp>0.5?'#ffb703':'#4caf50';
+  ctx.fillStyle='#222'; ctx.beginPath(); ctx.roundRect(bx,by,bw,bh,3); ctx.fill();
+  if (sp>0){ctx.fillStyle=bc; ctx.beginPath(); ctx.roundRect(bx,by,bw*sp,bh,3); ctx.fill();}
+  ctx.fillStyle='#ccc'; ctx.font='11px monospace'; ctx.textAlign='center';
+  ctx.fillText(Math.round(kart.speed*0.36)+' km/h', W/2, by-4);
+  ctx.textAlign='left';
+
+  // Controls hint
+  ctx.fillStyle='rgba(255,255,255,0.3)'; ctx.font='12px sans-serif';
+  ctx.fillText('Fleches/WASD: conduire  ESPACE/SHIFT: deraper', 14, H-10);
+
+  drawMinimap();
+}
+
+function drawOverlay(title, line1, line2) {
+  ctx.fillStyle='rgba(0,0,0,0.72)'; ctx.fillRect(0,0,W,H);
+  ctx.textAlign='center';
+  ctx.fillStyle='#ffb703'; ctx.font='bold 70px sans-serif'; ctx.fillText(title,W/2,H/2-38);
+  ctx.fillStyle='#fff'; ctx.font='28px sans-serif'; ctx.fillText(line1,W/2,H/2+22);
+  if (line2){ctx.fillStyle='#aaa'; ctx.font='20px sans-serif'; ctx.fillText(line2,W/2,H/2+60);}
+  ctx.textAlign='left';
+}
+
+function render() {
+  ctx.resetTransform();
+  ctx.fillStyle='#2a5426'; ctx.fillRect(0,0,W,H);
+
+  // Grass checker
+  ctx.fillStyle='#325930';
+  for (let gx=-200;gx<1600;gx+=80) for (let gy=-100;gy<900;gy+=80) ctx.fillRect(gx,gy,38,38);
+
+  ctx.translate(W/2-camX+shakeX, H/2-camY+shakeY);
+
+  drawTrack();
+  drawParticles();
+  drawKart();
+  drawHUD();
+
+  if (state==='start') drawOverlay('KART RACER','Appuyez sur ENTREE pour demarrer','Fleches / WASD + ESPACE pour deraper');
+  else if (state==='countdown') {
+    ctx.resetTransform();
+    ctx.textAlign='center';
+    ctx.fillStyle=countdownVal>0?'#ffb703':'#4caf50';
+    ctx.font='bold 130px sans-serif';
+    ctx.fillText(countdownVal>0?countdownVal:'GO!', W/2, H/2+46);
+    ctx.textAlign='left';
+  } else if (state==='finished') {
+    drawOverlay('ARRIVE!','Meilleur tour: '+fmtTime(kart.bestLap),'Appuyez sur ENTREE pour recommencer');
+  }
+}
+
+window.addEventListener('keydown', e => {
+  if (e.code==='Enter') {
+    if (state==='start'||state==='finished'){resetKart(); startCountdown();}
+  }
+});
+
+let lastTime=performance.now();
+function loop(ts) {
+  const dt=Math.min((ts-lastTime)/1000,0.05);
+  lastTime=ts;
+  update(dt); render();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
