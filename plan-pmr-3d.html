@@ -3,7 +3,7 @@
   html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }
   body {
     font-family: system-ui, "Segoe UI", Roboto, sans-serif;
-    background: #d8dfe7;
+    background: #cfdde9;
     color: #15151a;
   }
   #scene {
@@ -143,11 +143,12 @@
 </div>
 
 <div class="legend">
-  <div class="row"><span class="chip" style="background:#1d1d20"></span> Piste</div>
-  <div class="row"><span class="chip" style="background:#f2b3c1"></span> Parkings / zones PMR</div>
+  <div class="row"><span class="chip" style="background:#26262a"></span> Piste (vibreurs aux virages)</div>
+  <div class="row"><span class="chip" style="background:#e8a7b8"></span> Parkings / zones PMR</div>
   <div class="row"><span class="chip" style="background:#e2001a"></span> Points d'accès PMR ♿</div>
-  <div class="row"><span class="chip" style="background:#a6c56d"></span> Village</div>
-  <div class="row"><span class="chip" style="background:#ffffff"></span> Routes d'accès</div>
+  <div class="row"><span class="chip" style="background:#93b95f"></span> Village / pelouses</div>
+  <div class="row"><span class="chip" style="background:#b4b4af"></span> Routes d'accès</div>
+  <div class="row"><span class="chip" style="background:#d9c391"></span> Bacs à graviers / off-road</div>
 </div>
 
 <div class="hint">Glisser : pivoter · Molette : zoom · Clic droit : déplacer</div>
@@ -184,13 +185,14 @@
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   var scene = new THREE.Scene();
-  scene.background = new THREE.Color('#d8dfe7');
+  scene.background = new THREE.Color('#cfdde9');
+  scene.fog = new THREE.Fog(0xcfdde9, 1100, 2700);
 
   var camera = new THREE.PerspectiveCamera(46, 2, 1, 5000);
 
   // ---------- lights ----------
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x9aa08e, 0.62));
-  var sun = new THREE.DirectionalLight(0xfff2dd, 0.72);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x6f7d54, 0.6));
+  var sun = new THREE.DirectionalLight(0xfff2dd, 0.8);
   sun.position.set(260, 430, -170);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
@@ -202,21 +204,46 @@
 
   // ---------- materials ----------
   function std(c, r) { return new THREE.MeshStandardMaterial({ color: c, roughness: r == null ? 1 : r }); }
+  function grassTexture() {
+    var c = document.createElement('canvas');
+    c.width = c.height = 256;
+    var x = c.getContext('2d');
+    x.fillStyle = '#87a558';
+    x.fillRect(0, 0, 256, 256);
+    for (var i = 0; i < 1100; i++) {
+      var g = 130 + Math.random() * 46 | 0;
+      x.fillStyle = 'rgba(' + (g - 45) + ',' + g + ',' + (58 + Math.random() * 26 | 0) + ',0.17)';
+      var r = 2 + Math.random() * 8;
+      x.beginPath();
+      x.arc(Math.random() * 256, Math.random() * 256, r, 0, 7);
+      x.fill();
+    }
+    var t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(16, 11);
+    return t;
+  }
   var MAT = {
-    ground: std('#e7e6e1'),
-    asphalt: std('#1d1d20', 0.92),
-    edge: std('#f6f6f3', 0.9),
-    road: std('#fbfbf9'),
-    pink: std('#f2b3c1'),
-    grass: std('#a6c56d'),
-    gray: std('#cbcbc6'),
-    darkgray: std('#b6b6b1'),
-    sand: std('#d9cba9'),
+    ground: new THREE.MeshStandardMaterial({ map: grassTexture(), roughness: 1 }),
+    asphalt: std('#26262a', 0.95),
+    edge: std('#f2f2ee', 0.9),
+    road: std('#b4b4af', 0.98),
+    roadmark: std('#f5f5f0', 0.9),
+    pink: std('#e8a7b8', 0.95),
+    grass: std('#93b95f'),
+    gray: std('#a3a39e', 0.97),
+    darkgray: std('#96968f', 0.97),
+    sand: std('#d9c391'),
     white: std('#ffffff', 0.7),
     red: std('#e2001a', 0.55),
-    trunk: std('#7a5a3a'),
-    leaf: std('#4e8f3a'),
+    curbred: std('#d31324', 0.8),
+    curbwhite: std('#f4f4ef', 0.8),
+    blue: std('#2f6cab', 0.85),
+    navy: std('#23446e', 0.85),
+    trunk: std('#77552f'),
+    glass: std('#9db6c4', 0.35),
   };
+  var LEAF = [std('#3f7d32'), std('#569140'), std('#6ba14a')];
 
   // ---------- ground ----------
   var ground = new THREE.Mesh(new THREE.PlaneGeometry(4200, 3000), MAT.ground);
@@ -262,7 +289,6 @@
     scene.add(mesh);
     return mesh;
   }
-  // closed loop ribbon (annulus with hole) — used for the race track
   function ribbonClosed(ptsImg, hw, h, mat, n) {
     var pts = sampleCurve(ptsImg, n || 420, true);
     var LR = offsets(pts, hw, true);
@@ -296,6 +322,12 @@
     return m;
   }
 
+  // ---------- gravel traps (before the track so they sit underneath) ----------
+  zone([[624, 66], [660, 78], [666, 104], [652, 128], [626, 118], [618, 90]], 0.45, MAT.sand);
+  zone([[468, 6], [522, 8], [532, 40], [506, 58], [476, 42]], 0.45, MAT.sand);
+  zone([[172, 38], [212, 22], [234, 48], [208, 74], [178, 70]], 0.45, MAT.sand);
+  zone([[316, 46], [354, 42], [362, 66], [340, 92], [316, 72]], 0.45, MAT.sand);
+
   // ---------- race track (traced from the plan, shape preserved) ----------
   var TRACK = [
     [300, 180], [420, 186], [520, 172], [585, 148], [625, 118], [638, 95],
@@ -304,29 +336,150 @@
     [292, 72], [256, 46], [216, 39], [190, 58], [196, 90], [226, 110],
     [258, 132], [272, 156]
   ];
-  ribbonClosed(TRACK, 8.6, 2.0, MAT.edge);
-  ribbonClosed(TRACK, 7.1, 2.7, MAT.asphalt);
-  // start / finish line on the main straight
-  box(302, 181, 3, 16, 3.1, MAT.white, -0.05);
+  ribbonClosed(TRACK, 8.7, 2.0, MAT.edge);
+  ribbonClosed(TRACK, 7.2, 2.7, MAT.asphalt);
 
-  // ---------- roads ----------
-  ribbonOpen([[100, 258], [200, 252], [300, 240], [420, 228], [520, 222], [590, 208], [632, 182], [650, 148], [655, 110], [660, 64], [663, 30]], 7, 0.3, MAT.road);
-  ribbonOpen([[434, 352], [433, 300], [432, 252], [430, 226]], 6, 0.3, MAT.road);
-  ribbonOpen([[96, 320], [180, 330], [260, 336], [360, 340], [460, 338]], 6, 0.3, MAT.road);
-  ribbonOpen([[120, 246], [112, 190], [112, 130], [126, 80], [150, 50], [190, 32]], 5, 0.3, MAT.road);
+  // red / white curbs in the corners (instanced)
+  (function curbs() {
+    var pts = sampleCurve(TRACK, 420, true);
+    var m = pts.length;
+    var geo = new THREE.BoxGeometry(3.6, 0.55, 1.7);
+    var reds = [], whites = [];
+    for (var i = 0; i < m; i++) {
+      var a = pts[(i - 1 + m) % m], b = pts[(i + 1) % m], p = pts[i];
+      var t1 = Math.atan2(p.z - a.z, p.x - a.x);
+      var t2 = Math.atan2(b.z - p.z, b.x - p.x);
+      var d = t2 - t1;
+      while (d > Math.PI) d -= 2 * Math.PI;
+      while (d < -Math.PI) d += 2 * Math.PI;
+      if (Math.abs(d) < 0.045) continue;
+      var tx = b.x - a.x, tz = b.z - a.z, len = Math.hypot(tx, tz) || 1;
+      var nx = -tz / len, nz = tx / len;
+      var ang = Math.atan2(tz, tx);
+      [1, -1].forEach(function (e) {
+        var entry = { x: p.x + nx * e * 7.7, z: p.z + nz * e * 7.7, ry: -ang };
+        ((i >> 1) % 2 ? reds : whites).push(entry);
+      });
+    }
+    var M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(1, 1, 1), E = new THREE.Euler();
+    [[reds, MAT.curbred], [whites, MAT.curbwhite]].forEach(function (pair) {
+      var im = new THREE.InstancedMesh(geo, pair[1], pair[0].length);
+      pair[0].forEach(function (o, k) {
+        E.set(0, o.ry, 0); Q.setFromEuler(E);
+        M.compose(new THREE.Vector3(o.x, 2.4, o.z), Q, S);
+        im.setMatrixAt(k, M);
+      });
+      im.castShadow = true;
+      im.receiveShadow = true;
+      scene.add(im);
+    });
+  })();
+
+  // start / finish line (checkered)
+  (function startLine() {
+    var c = document.createElement('canvas');
+    c.width = 64; c.height = 256;
+    var x = c.getContext('2d');
+    for (var i = 0; i < 4; i++) for (var j = 0; j < 16; j++) {
+      x.fillStyle = (i + j) % 2 ? '#101012' : '#f4f4ef';
+      x.fillRect(i * 16, j * 16, 16, 16);
+    }
+    var tex = new THREE.CanvasTexture(c);
+    var mesh = new THREE.Mesh(new THREE.PlaneGeometry(4, 15), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 }));
+    var w = W(302, 181);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.rotation.z = -0.05;
+    mesh.position.set(w[0], 2.78, w[1]);
+    mesh.receiveShadow = true;
+    scene.add(mesh);
+  })();
+
+  // ---------- roads (asphalt with white dashes) ----------
+  var ROAD_MAIN = [[100, 258], [200, 252], [300, 240], [420, 228], [520, 222], [590, 208], [632, 182], [650, 148], [655, 110], [660, 64], [663, 30]];
+  var ROAD_ENTR = [[434, 352], [433, 300], [432, 252], [430, 226]];
+  var ROAD_SOUTH = [[96, 320], [180, 330], [260, 336], [360, 340], [460, 338]];
+  var ROAD_WEST = [[120, 246], [112, 190], [112, 130], [126, 80], [150, 50], [190, 32]];
+  ribbonOpen(ROAD_MAIN, 7, 0.3, MAT.road);
+  ribbonOpen(ROAD_ENTR, 6, 0.3, MAT.road);
+  ribbonOpen(ROAD_SOUTH, 6, 0.3, MAT.road);
+  ribbonOpen(ROAD_WEST, 5, 0.3, MAT.road);
+
+  (function roadDashes() {
+    var dashGeo = new THREE.BoxGeometry(4, 0.1, 0.7);
+    var entries = [];
+    [ROAD_MAIN, ROAD_ENTR, ROAD_SOUTH, ROAD_WEST].forEach(function (road) {
+      var pts = sampleCurve(road, 120, false);
+      for (var i = 6; i < pts.length - 6; i += 7) {
+        var a = pts[i - 1], b = pts[i + 1];
+        entries.push({ x: pts[i].x, z: pts[i].z, ry: -Math.atan2(b.z - a.z, b.x - a.x) });
+      }
+    });
+    var im = new THREE.InstancedMesh(dashGeo, MAT.roadmark, entries.length);
+    var M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(1, 1, 1), E = new THREE.Euler();
+    entries.forEach(function (o, k) {
+      E.set(0, o.ry, 0); Q.setFromEuler(E);
+      M.compose(new THREE.Vector3(o.x, 0.36, o.z), Q, S);
+      im.setMatrixAt(k, M);
+    });
+    im.receiveShadow = true;
+    scene.add(im);
+  })();
 
   // ---------- zones ----------
   // village (inside the track)
   zone([[308, 86], [452, 86], [462, 148], [300, 148], [296, 112]], 0.5, MAT.grass);
-  // pit building between village and main straight
+  // pit lane + pit building between village and main straight
+  ribbonOpen([[298, 170], [370, 173], [440, 172], [472, 166]], 4, 0.35, MAT.road);
   box(370, 160, 120, 11, 7, MAT.white);
-  box(312, 160, 10, 10, 11, MAT.white);
-  // paddock
+  box(370, 160, 122, 12, 0.8, MAT.darkgray, 0, 7);
+  box(312, 160, 10, 10, 12, MAT.white);
+  box(312, 160, 8, 8, 2.4, MAT.glass, 0, 12);
+  // exhibitor tents on the village lawn
+  (function tents() {
+    var coneGeo = new THREE.ConeGeometry(6.4, 3.2, 4);
+    [[330, 100], [356, 100], [382, 100], [408, 100], [434, 100]].forEach(function (p, i) {
+      box(p[0], p[1], 9, 8, 3.6, MAT.white);
+      var w = W(p[0], p[1]);
+      var top = new THREE.Mesh(coneGeo, i % 2 ? MAT.red : MAT.white);
+      top.position.set(w[0], 5.2, w[1]);
+      top.rotation.y = Math.PI / 4;
+      top.castShadow = true;
+      scene.add(top);
+    });
+  })();
+  // helipad inside the east lobe
+  (function helipad() {
+    var c = document.createElement('canvas');
+    c.width = c.height = 128;
+    var x = c.getContext('2d');
+    x.fillStyle = '#8f958f'; x.fillRect(0, 0, 128, 128);
+    x.strokeStyle = '#f2f2ee'; x.lineWidth = 5;
+    x.beginPath(); x.arc(64, 64, 52, 0, 7); x.stroke();
+    x.fillStyle = '#f2f2ee';
+    x.font = '900 64px system-ui, sans-serif';
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText('H', 64, 68);
+    var mesh = new THREE.Mesh(new THREE.CircleGeometry(10, 36), new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(c), roughness: 0.95 }));
+    var w = W(522, 138);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(w[0], 0.55, w[1]);
+    mesh.receiveShadow = true;
+    scene.add(mesh);
+  })();
+
+  // paddock (asphalt, garages, trucks)
   zone([[128, 138], [236, 138], [236, 168], [128, 168]], 0.6, MAT.gray);
   zone([[128, 180], [236, 180], [236, 212], [128, 212]], 0.6, MAT.gray);
-  box(168, 153, 58, 16, 6, MAT.white);
-  box(168, 196, 58, 16, 6, MAT.white);
-  // west gray blocks
+  box(165, 153, 52, 16, 6, MAT.white);
+  box(165, 153, 54, 17, 0.7, MAT.darkgray, 0, 6);
+  box(165, 196, 52, 16, 6, MAT.white);
+  box(165, 196, 54, 17, 0.7, MAT.darkgray, 0, 6);
+  [[212, 146], [224, 146], [212, 161], [224, 161], [212, 188], [224, 188], [212, 204], [224, 204]].forEach(function (p) {
+    box(p[0], p[1], 5, 11, 4.6, MAT.white);
+    box(p[0], p[1] + 6.5, 5, 2.6, 3, MAT.navy);
+  });
+
+  // west parking (asphalt)
   zone([[104, 225], [232, 225], [232, 278], [104, 278]], 0.5, MAT.darkgray);
   // pink PMR parking band (bottom)
   zone([[300, 232], [560, 208], [576, 236], [506, 246], [420, 252], [308, 262]], 0.55, MAT.pink);
@@ -334,23 +487,118 @@
   zone([[610, 156], [654, 146], [668, 196], [648, 262], [606, 268], [618, 205]], 0.55, MAT.pink);
   // park off-road
   zone([[250, 315], [332, 315], [332, 346], [250, 346]], 0.5, MAT.sand);
-  // karting mini-track
-  ribbonClosed([[140, 295], [175, 288], [200, 298], [190, 315], [155, 318]], 4, 0.8, MAT.gray, 160);
-  // campement (P EST) — a few campers
-  box(585, 45, 10, 6, 3.5, MAT.white);
-  box(605, 50, 10, 6, 3.5, MAT.white, 0.3);
-  box(622, 42, 10, 6, 3.5, MAT.white, -0.2);
+  // karting mini-track + club house
+  ribbonClosed([[140, 295], [175, 288], [200, 298], [190, 315], [155, 318]], 3, 0.8, MAT.asphalt, 160);
+  box(204, 312, 8, 6, 4, MAT.white);
+
+  // grandstand along the main straight
+  (function grandstand() {
+    for (var s = 0; s < 4; s++) {
+      box(365, 199 + s * 3.3, 124, 3.1, 2.5 + s * 2.1, s % 2 ? MAT.blue : MAT.navy);
+    }
+    box(365, 205, 128, 11, 0.9, std('#5b6670', 0.85), 0, 13.2);
+    [[305, 210], [345, 210], [385, 210], [425, 210]].forEach(function (p) {
+      box(p[0], p[1], 1.3, 1.3, 13.2, MAT.white);
+    });
+  })();
+
+  // campement (P EST): campers + colorful tents
+  [[585, 45], [605, 50], [622, 42], [592, 62], [636, 55]].forEach(function (p, i) {
+    box(p[0], p[1], 10, 6, 3.6, MAT.white, (i * 37 % 10 - 5) * 0.06);
+  });
+  (function campTents() {
+    var cols = [std('#c8452c'), std('#2f6cab'), std('#d9a521'), std('#4a7d43'), std('#7b4a8f')];
+    var coneGeo = new THREE.ConeGeometry(3, 4, 5);
+    [[575, 56], [598, 38], [612, 60], [628, 66], [644, 44], [655, 60]].forEach(function (p, i) {
+      var w = W(p[0], p[1]);
+      var t = new THREE.Mesh(coneGeo, cols[i % cols.length]);
+      t.position.set(w[0], 2, w[1]);
+      t.castShadow = true;
+      scene.add(t);
+    });
+  })();
+
+  // ---------- parked cars (instanced) ----------
+  (function cars() {
+    var geo = new THREE.BoxGeometry(4, 2.3, 7.6);
+    var mat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.5 });
+    var im = new THREE.InstancedMesh(geo, mat, 220);
+    var colors = ['#ffffff', '#e8e8e8', '#c8c9cc', '#2a2a2e', '#8c1f28', '#274b7a', '#5a5d63', '#d9d9d4', '#7b2d43', '#3e4a3d'];
+    var M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(1, 1, 1), E = new THREE.Euler();
+    var C = new THREE.Color();
+    var ci = 0;
+    function row(x1, y1, x2, y2, n, fill) {
+      var ang = Math.atan2(y2 - y1, x2 - x1);
+      for (var i = 0; i < n; i++) {
+        if (Math.random() > fill || ci >= 220) continue;
+        var t = n === 1 ? 0 : i / (n - 1);
+        var w = W(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t);
+        E.set(0, -ang + Math.PI / 2 + (Math.random() - 0.5) * 0.07, 0);
+        Q.setFromEuler(E);
+        M.compose(new THREE.Vector3(w[0], 1.72, w[1]), Q, S);
+        im.setMatrixAt(ci, M);
+        C.set(colors[Math.floor(Math.random() * colors.length)]);
+        im.setColorAt(ci, C);
+        ci++;
+      }
+    }
+    row(318, 242, 538, 222, 22, 0.85);
+    row(330, 254, 470, 242, 14, 0.65);
+    row(626, 168, 646, 244, 9, 0.85);
+    row(615, 194, 630, 256, 8, 0.6);
+    row(112, 236, 226, 236, 12, 0.7);
+    row(112, 252, 226, 252, 12, 0.7);
+    row(112, 268, 226, 268, 12, 0.55);
+    im.count = ci;
+    im.castShadow = true;
+    scene.add(im);
+  })();
+
+  // ---------- flags along the entrance band ----------
+  (function flags() {
+    var poleGeo = new THREE.CylinderGeometry(0.28, 0.28, 14, 6);
+    var flagGeo = new THREE.BoxGeometry(3, 1.9, 0.15);
+    [[310, 228], [350, 224], [390, 221], [470, 215], [510, 211], [548, 206]].forEach(function (p, i) {
+      var w = W(p[0], p[1]);
+      var pole = new THREE.Mesh(poleGeo, MAT.white);
+      pole.position.set(w[0], 7, w[1]);
+      pole.castShadow = true;
+      scene.add(pole);
+      var f = new THREE.Mesh(flagGeo, i % 2 ? MAT.red : std('#17171a', 0.8));
+      f.position.set(w[0] + 1.6, 12.6, w[1]);
+      f.castShadow = true;
+      scene.add(f);
+    });
+  })();
 
   // ---------- trees ----------
-  var leafGeo = new THREE.SphereGeometry(4.5, 12, 10);
-  var trunkGeo = new THREE.CylinderGeometry(0.8, 1, 4.5, 8);
-  [[340, 80], [378, 78], [416, 79], [250, 222], [298, 214], [488, 208], [556, 190], [658, 94], [130, 120], [112, 246]].forEach(function (p) {
-    var w = W(p[0], p[1]);
-    var t = new THREE.Mesh(trunkGeo, MAT.trunk);
-    t.position.set(w[0], 2.2, w[1]); t.castShadow = true; scene.add(t);
-    var f = new THREE.Mesh(leafGeo, MAT.leaf);
-    f.position.set(w[0], 7, w[1]); f.castShadow = true; scene.add(f);
-  });
+  (function trees() {
+    var leafGeo = new THREE.SphereGeometry(4.5, 12, 10);
+    var trunkGeo = new THREE.CylinderGeometry(0.8, 1, 4.5, 8);
+    var spots = [
+      [340, 80], [378, 78], [416, 79],
+      [250, 222], [298, 214], [488, 208], [556, 190],
+      [658, 94], [130, 120], [112, 246],
+      [95, 60], [105, 95], [240, 18], [282, 10],
+      [560, 6], [672, 140], [678, 182], [662, 232],
+      [200, 344], [520, 330], [600, 318], [92, 300], [76, 180],
+      [140, 40], [660, 290], [700, 110], [60, 130]
+    ];
+    spots.forEach(function (p, i) {
+      var w = W(p[0], p[1]);
+      var s = 0.75 + ((i * 7919) % 100) / 100 * 0.7;
+      var t = new THREE.Mesh(trunkGeo, MAT.trunk);
+      t.scale.setScalar(s);
+      t.position.set(w[0], 2.2 * s, w[1]);
+      t.castShadow = true;
+      scene.add(t);
+      var f = new THREE.Mesh(leafGeo, LEAF[i % LEAF.length]);
+      f.scale.setScalar(s);
+      f.position.set(w[0], 7 * s, w[1]);
+      f.castShadow = true;
+      scene.add(f);
+    });
+  })();
 
   // ---------- labels (canvas sprites) ----------
   function textCanvas(text, fs, weight, fg, bg) {
@@ -399,7 +647,7 @@
     return sp;
   }
 
-  label(400, 118, 'Village', { fs: 28 });
+  label(400, 125, 'Village', { fs: 28 });
   label(182, 153, 'Paddock', { fs: 22 });
   label(182, 196, 'Paddock', { fs: 22 });
   label(605, 26, 'P EST · CAMPEMENT', { fs: 30 });
@@ -410,6 +658,7 @@
   label(291, 331, 'PARK OFF-ROAD', { fs: 22 });
   label(376, 252, 'P1', { fs: 24, fg: '#fff', bg: '#e2001a', h: 7 });
   label(352, 283, 'P2', { fs: 24, fg: '#fff', bg: '#e2001a', h: 7 });
+  label(365, 212, 'Tribune', { fs: 18, h: 18 });
 
   // ---------- PMR markers (red pin + wheelchair pictogram) ----------
   function wheelchairTexture() {
@@ -421,11 +670,8 @@
     x.strokeStyle = '#fff'; x.lineWidth = 9;
     x.beginPath(); x.arc(128, 128, 108, 0, 7); x.stroke();
     x.lineCap = 'round'; x.lineJoin = 'round'; x.lineWidth = 15;
-    // big wheel
     x.beginPath(); x.arc(112, 158, 46, -2.7, 1.9); x.stroke();
-    // body, seat and leg
     x.beginPath(); x.moveTo(112, 66); x.lineTo(112, 128); x.lineTo(164, 128); x.lineTo(180, 170); x.stroke();
-    // head
     x.fillStyle = '#fff';
     x.beginPath(); x.arc(112, 48, 19, 0, 7); x.fill();
     return new THREE.CanvasTexture(c);
